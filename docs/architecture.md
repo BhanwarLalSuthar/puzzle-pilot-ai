@@ -5,6 +5,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
 - `solvers`: expert search, bounded counting, and action replay.
 - `generation`: seeded planting, connected region growth, uniqueness checks, and canonical layout identity.
+- `data`: observable feature encoding, verified policy targets, in-memory sampling, and validation.
 - `models`: neural network definitions (future phase).
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
 - `evaluation`: correctness checks and benchmarks (future phases).
@@ -86,3 +87,38 @@ For fixed-width labels, growth, structural validation, and canonicalization use 
 The Windows CPU benchmark used seed 42 + size, a target of 20 distinct unique puzzles, and at most 500 attempts or five seconds per size. Generation grouped 4×4 and 5×5 under plain growth and used delayed seeds for 6×6–8×8. It accepted 20 at each size in 27, 76, 36, 80, and 119 attempts respectively. Under plain growth at all sizes, the 6×6, 7×7, and 8×8 runs accepted 15, 4, and 0 in 500 attempts each. Delayed seeds favor singletons and can produce disproportionately large neighboring regions. Sampling remains biased toward layouts that this growth process produces and the uniqueness filter accepts.
 
 On 25 matched irregular fixtures with three repeats and count cutoff two, the median times for first row, MRV, and MRV with forward checking were 4.786, 4.447, and 3.131 ms. Median visited nodes were 34, 31, and 20 respectively. This supports the MRV and forward checking default for these fixtures. Timings vary by machine and run. These small batches measure feasibility for prototypes and provide no estimate for production dataset throughput or diversity.
+
+## State encoding and policy samples (Phase 3A)
+
+A neural network needs numeric arrays as input. Schema version 1 preserves the board's spatial structure as a C-contiguous `float32` array of shape `(10, N, N)`, with no padding. The channel indices are stable through `FeatureChannel`. All values are binary.
+
+| Channel | Meaning of 1 |
+|---:|---|
+| 0 | A queen occupies this cell |
+| 1 | The engine permits a placement at this cell |
+| 2 | This cell's row contains a queen |
+| 3 | This cell's column contains a queen |
+| 4 | This cell's region contains a queen |
+| 5 | One of the eight immediately neighboring cells contains a queen |
+| 6 | The top edge crosses into another region or leaves the board |
+| 7 | The bottom edge crosses into another region or leaves the board |
+| 8 | The left edge crosses into another region or leaves the board |
+| 9 | The right edge crosses into another region or leaves the board |
+
+Features use region equality and occupancy, so renaming region IDs preserves the tensor. Directional boundaries agree across neighboring cells and stop at the edge. Rotations or reflections move the cell values and remap directional boundary channels. Quarter turns also swap row and column occupancy. The flat legal mask follows row-major action IDs and matches channel 1.
+
+`VerifiedSolution` replays the supplied action order and checks uniqueness from the empty layout once per prepared puzzle. It uses the same boundary for a hand-authored fixture or generator output, since a generator's playable board can be modified by its owner. Samples reuse this immutable verified context. If a partial board has placements P within the unique solution S, each member of S minus P is legal and can still complete S. The policy target uses two Boolean masks and a `float32` distribution, all of length N². Its mass is 1 divided by the number of remaining solution queens at each correct action and zero elsewhere, including legal moves that would prevent completion. A terminal state has no policy target.
+
+An expert trajectory starts empty, records a sample before each expert move, and finishes solved after N samples. Its next expert action is a separate label for single-action behavioural cloning. The multi-action target supports all valid next choices. Random and stratified subsets omit the expert label because those states may occur outside the recorded order.
+
+For N solution queens, each subset is a bitmask, and excluding the full mask leaves 2^N−1 states. Uniform subset sampling reserves the empty state if requested and available, then samples remaining ranks without replacement using a local seed. Stratified sampling has capacity C(N, d) at depth d, less any exclusions. It assigns one slot per available depth in rounds from shallow to deep. A depth drops out when it reaches capacity, so later rounds redistribute its slots. Combination ranks let it select states without creating the full power set. Both methods raise a capacity error if the request exceeds the available distinct states.
+
+`TrainingSample.features` is the model input. The target arrays and expert action are supervision. Counts, sampling method, and identity are bookkeeping. The encoder receives only a `PuzzleBoard`. Validation checks the array schema, mask relationships, uniform probabilities, counts, and optional expert action. With a board supplied, validation also checks the encoded planes and state identity against the observation.
+
+State identity includes the canonical puzzle fingerprint, a digest of the oriented normalized layout, and sorted placed action IDs. It distinguishes placements within the same orientation and distinguishes rotated layouts whose oriented partitions differ. The subset samplers accept already seen IDs as exclusions. A merge can also deduplicate with trajectory samples listed first to retain their expert actions. Future splits should group by canonical puzzle fingerprint before expanding states or augmentations. The fingerprint belongs in grouping metadata.
+
+A future fully convolutional PyTorch policy can consume these spatial planes and score one action per cell. Size-specific batches can preserve the unpadded representation. A future reinforcement learning environment can reuse the observable encoder and legal mask. Training on solution-consistent states alone does not teach recovery from incorrect moves. State counts and distributions also depend on the chosen puzzles and sampling method.
+
+### Encoding benchmark
+
+The CPU benchmark used three fixed-seed unique puzzles per size and 15 timed passes. It measured generation and one-time solution verification separately. Across 4×4–8×8, median encoding time was 0.107–0.128 ms, target generation 0.072–0.080 ms, and board-aware validation 0.368–0.438 ms per state. A full trajectory took 1.693–3.669 ms and twelve stratified samples took 5.691–7.322 ms per puzzle in that run. Raw payload is 46N² bytes per sample, excluding Python objects and storage overhead.

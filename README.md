@@ -10,7 +10,7 @@ Learning goals include constraint modeling, search and solver design, supervised
 
 ## Architecture
 
-The `src/puzzle_pilot` package is organized around environment/rules, solvers, models, training, evaluation, automation, and shared utilities. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions. Later phases may add a local browser interface and a FastAPI/Next.js dashboard.
+The `src/puzzle_pilot` package contains the puzzle environment, solver, generator, and NumPy data preparation. It also has planned areas for models, training, evaluation, automation, and shared utilities. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions. Later phases may add a local browser interface and a FastAPI/Next.js dashboard.
 
 ## Technology stack
 
@@ -84,6 +84,27 @@ batch = generator.generate_batch(5, size=6, max_attempts=300)
 
 The measured default run produced 20 unique puzzles at each size from 4×4 to 8×8. At size 8 the default found 20 in 119 attempts, while plain growth found zero in 500 attempts. Delaying some seed expansions improves the measured yield and favors layouts with singleton regions. See [generation design and benchmark methodology](docs/architecture.md#procedural-generation-phase-2b).
 
+## Encode and sample puzzle states
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_encoding.py
+.\.venv\Scripts\python.exe scripts/benchmark_encoding.py
+```
+
+```python
+from puzzle_pilot.data import VerifiedSolution, stratified_samples, trajectory_samples
+from puzzle_pilot.generation import PuzzleGenerator
+
+puzzle = PuzzleGenerator(seed=42).generate(size=6)
+solution = VerifiedSolution.from_generated(puzzle)
+trajectory = trajectory_samples(solution)
+other_states = stratified_samples(
+    solution, 8, seed=42, exclude=[sample.state_id for sample in trajectory]
+)
+```
+
+Schema 1 represents the board as ten binary `float32` planes of shape `(10, N, N)`. Each label gives equal probability to all remaining solution queens. Trajectory samples also retain the expert's chosen action for single-action behavioural cloning. Features, targets, and identity metadata have separate fields. See [the feature and sampling contract](docs/architecture.md#state-encoding-and-policy-samples-phase-3a).
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -91,8 +112,10 @@ The measured default run produced 20 unique puzzles at each size from 4×4 to 8�
 | 0 | Environment and repository setup | Complete, reviewed |
 | 1 | Puzzle rules and game engine | Complete |
 | 2A | Expert solver | Complete |
-| 2B | Puzzle generator | Complete, awaiting review |
-| 3 | Dataset generation and validation | Pending |
+| 2B | Puzzle generator | Complete |
+| 3A | State encoding and in-memory policy samples | Complete, awaiting review |
+| 3B | Dataset construction and puzzle group splits | Pending |
+| 3C | Dataset validation and reporting | Pending |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised learning | Planned |
 | 6 | Fine-tuning and curriculum learning | Planned |
@@ -104,4 +127,4 @@ The measured default run produced 20 unique puzzles at each size from 4×4 to 8�
 
 ## Current progress
 
-Phase 2B adds seed-controlled puzzle generation, uniqueness validation, symmetry-aware identities, and bounded in-memory batches. The independent permutation checker verifies the exact solution counts of generated small boards. See [the roadmap](docs/roadmap.md) for planned work.
+Phase 3A adds observable feature encoding, multi-action supervision, and three deterministic in-memory sampling methods. The independent permutation checker verifies target correctness across all nonterminal subsets of the corrected 4×4 fixture. See [the roadmap](docs/roadmap.md) for planned work.

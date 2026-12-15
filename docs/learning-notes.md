@@ -27,3 +27,11 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Rejection sampling can spend most of its time discarding structurally valid boards. Delaying some seed growth improved measured yield at sizes 6–8 by creating more singleton regions, which also changes what an eventual model would see.
 - A canonical key removes superficial variation from a layout. A rotated puzzle can look different while preserving the exact constraint structure. Future splits should use this key across batches and also evaluate broader diversity.
 - Benchmark search metrics on matched inputs and the same cutoff. A forced row decision under MRV measures one solver's search choices. Singleton counts and search counters alone do not establish difficulty for people or learned policies.
+
+## Phase 3A
+
+- Region IDs are names. Turning them into scalar pixel values would introduce arbitrary magnitudes. Four directional boundary planes preserve region geometry under any relabeling and give a convolutional model spatial inputs.
+- Legal actions and supervised correct actions answer different questions. After action 1 on the 4×4 fixture, action 10 is legal, but only 7, 8, and 14 extend the unique solution. Each of those three receives probability one third.
+- A unique solution has one fixed set of queen cells. Its subsets capture different orders without duplicating a placement state. Sampling by depth gives early and late positions more even coverage than sampling uniformly over all subset ranks.
+- The canonical puzzle ID groups puzzle variants for a future split. The oriented layout and placed action IDs identify a sample's actual observation and keep action coordinates aligned.
+- A policy trained only on solution-consistent states sees no examples of undoing an incorrect decision. Any future recovery task needs states and actions that expose that behavior.

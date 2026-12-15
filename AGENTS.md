@@ -6,13 +6,15 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 2B (procedural puzzle generation) is complete and awaiting owner review.** Phase 3 (datasets) is pending.
+**Phase 3A (state encoding and in-memory policy samples) is complete and awaiting owner review.** Phases 3B and 3C are pending.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
 The solver extends a copy of the current board and uses the engine as the source of placement rules. Preserve deterministic ordering, replayable expert actions, and independent permutation checks for small layouts. Treat bounded counts at the cutoff as lower bounds.
 
 Generation uses local seeded randomness, bounded attempts, solver-verified counts, and canonical layout identities. Keep playable boards separate from solution metadata. Future dataset work must group equivalent layouts by canonical identity across splits and record the generation settings that affect puzzle diversity.
+
+Feature schema 1 takes only observable board state. Keep solution targets, expert order, and identity metadata separate from model inputs. Verify uniqueness from an empty layout at the puzzle boundary and reuse that verification across states. Use oriented state identities for deduplication and canonical puzzle fingerprints for future split grouping.
 
 ## Hardware and resource limits
 
@@ -26,7 +28,7 @@ Generation uses local seeded randomness, bounded attempts, solver-verified count
 0. Environment and repository setup.
 1. Puzzle rules and game engine.
 2. Expert solver (2A) and puzzle generator (2B).
-3. Dataset generation and validation.
+3. State encoding and sampling (3A), followed by dataset work (3B and 3C).
 4. Custom neural network architecture.
 5. Supervised learning.
 6. Fine-tuning and curriculum learning.
