@@ -42,3 +42,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - File hashes detect changed bytes. The semantic fingerprint compares content across builds even when timestamps or archive bytes change. Deep verification can detect a wrong target that still looks numerically valid and has fresh checksums.
 - A uniformly random legal move is often correct near the end of a solution. Aggregate correctness can hide this depth effect, so report the baseline by size, depth, and split.
 - The pilot shows a shift toward singleton regions at larger sizes, where seed expansion is delayed. Compare growth modes within a size and track the effect on region composition and legal choices before scaling.
+
+## Phase 3C
+
+- A map-style dataset answers one indexed sample request. A batch sampler picks which indices go together. Grouping by spatial size avoids padding and creates a well-defined tensor shape for each batch.
+- Timing the first batch measures worker startup and cold decompression as well as loading. Timing warmed epochs isolates recurring costs. On this Windows pilot, zero workers gave faster startup and higher steady throughput at batch size 32.
+- A policy can be accurate on clean partial states while failing most complete puzzles. One legal but incorrect choice can prevent completion. Keep one-step correctness and engine-measured solve rate as separate outcomes.
+- Singleton cells and sole candidates expose useful structural information. Measure performance on examples where these shortcuts are absent and preserve the held-out test set for final evaluation.

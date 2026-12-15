@@ -5,10 +5,10 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
 - `solvers`: expert search, bounded counting, and action replay.
 - `generation`: seeded planting, connected region growth, uniqueness checks, and canonical layout identity.
-- `data`: observable feature encoding, verified policy targets, sampling, dataset building, and verification.
+- `data`: observable feature encoding, verified policy targets, sampling, dataset integrity, and PyTorch loading.
 - `models`: neural network definitions (future phase).
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
-- `evaluation`: correctness checks and benchmarks (future phases).
+- `evaluation`: observable placement baselines, rollout metrics, and dataset quality.
 - `automation`: browser interaction confined to the local puzzle environment (future phase).
 - `utils`: small shared utilities (future phases).
 
@@ -157,3 +157,23 @@ Pilot v0.1 contains 100 puzzles and 1,200 samples at each size from 4×4 to 8×8
 Uniform legal-action correctness is the average of each state's correct action count divided by its legal action count. In this pilot it was 67.8%, 58.9%, 54.4%, 48.1%, and 40.8% for sizes 4–8. Overall, 15% of states had one legal action, 25.3% had every legal action correct, and 74.7% offered multiple legal actions including an incorrect option. The baseline varies with depth, including 17.7% for empty states and 100% at depth seven, which only contains 8×8 states.
 
 Puzzles with a singleton region accounted for 30% at size 4, 61% at size 5, and 100% at sizes 6–8. The latter sizes use delayed seed expansion. Size and growth method vary together in the pilot, so the observed shift should motivate matched comparisons at the same size during Phase 3C. The statistics describe the data and do not define difficulty levels.
+
+## PyTorch loading and evaluation (Phase 3C)
+
+`PuzzleDataset` maps an integer index to a CPU sample in one split. It can filter board sizes and run structural or deep verification before loading. A dataset keeps a bounded least-recently-used cache of decompressed NPZ shards, with five slots by default. Each returned tensor comes from a copy of its sample row, so changing it leaves the cached data intact. JSON references and the expert action sentinel `-1` remain metadata and supervision. For larger archives, compressed NPZ requires decompression at the member level and cannot directly memory-map a row. Consider smaller shards or a memory-mapped representation if worker memory or repeated decompression becomes a bottleneck.
+
+The size-grouped batch sampler yields index lists within a single side length. PyTorch collates those samples into `(B, 10, N, N)` features and `(B, N*N)` masks and distributions. Training shuffles indices within each size and shuffles the batch order across sizes. Call `set_epoch(epoch)` on the training batch sampler to change the deterministic order. Validation and test keep fixed ordering. With `drop_last=False`, each index appears once, including remainders per size.
+
+Windows starts workers with spawn. Executable scripts use main guards, and each worker starts with an empty per-process cache and produces CPU tensors. Persistent workers retain that cache between epochs. Prefetching requires a positive worker count. `transfer_batch` moves only the features, legal mask, correct mask, and target distribution in a current batch. The future model receives only the features. Pinned host pages can improve asynchronous CUDA copies, but pinning and startup have costs. The benchmark synchronizes transfers and measures those separately from CPU epochs.
+
+The RTX A500 demo loaded 4,800, 600 and 600 rows for train, validation and structural test checks. For one batch of 32 at every size, CUDA values and dtypes matched CPU exactly. Smoke-test peak allocation ranged from 28,672 to 100,864 bytes, including simple tensor checks. Allocated and reserved memory both returned to zero after release. The 32-row, zero-worker, unpinned configuration reached 114,455 steady samples/s with a 5.11 ms cold first batch in the measured run. At the same settings with two persistent workers, it reached 63,112 samples/s with a 1.87 s cold first batch. These figures describe loading and transfer only.
+
+### Evaluation protocol and findings
+
+The policies receive an observation with the region matrix and the legal placement mask. Random selects uniformly. First chooses the lowest legal row-major ID. Singleton-first chooses the lowest legal singleton cell, and forced-move-first chooses the lowest legal cell that is the only candidate for its row, column, or region. The latter two fall back to uniform legal choice. Exact action scoring averages correctness over the policy's support using the gold mask after determining that support.
+
+Exploratory quality and action reports open label-bearing shards only for train and validation. A nontrivial decision has both correct and incorrect legal options. A singleton region contributes exactly one solution queen by definition. The train-plus-validation analysis found that 37.6% of solution queens belonged to singleton regions and 64.5% of states still had a legal singleton move. At size 8, 92.9% of states offered such a move. This gives observable shortcuts predictive power. Report size, depth, and singleton groups separately.
+
+Complete episodes start from empty validation boards. Each policy acts until the engine records a solved or dead-end state. A policy error is reported separately. An incorrect but legal action does not terminate an episode early. There were 50 distinct validation puzzles, with 50 seeded episodes per puzzle for policies with a random fallback and one for deterministic first-legal. The measured validation action accuracy / full solve rates were 53.79% / 2.56% random, 61.17% / 4.00% first, 87.64% / 17.72% singleton-first, and 97.16% / 68.72% forced-move-first. Repeated episodes estimate policy variation on the same small group of puzzles.
+
+The matched experiment used 300 candidates per mode and size across seeds 42 and 43. Standard growth accepted 11, 2, and 0 unique puzzles at sizes 6, 7, and 8. Delayed growth accepted 182, 71, and 62. Delayed accepted puzzles had mean singleton counts of 3.05, 3.08, and 4.08 and every accepted puzzle had a singleton. The standard 8×8 arm provided no accepted distribution to compare. Future dataset work can measure alternative growth mixes and reserve evaluation slices without an available singleton action. Keep the production generator setting fixed until diversity and acceptance have been evaluated together.

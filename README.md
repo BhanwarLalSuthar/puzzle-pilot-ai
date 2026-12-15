@@ -117,6 +117,30 @@ Pilot v0.1 contains 500 canonical unique puzzles and 6,000 states, with 100 puzz
 
 Use `--preserve-assignments <prior-dataset>` with a new output directory to retain prior puzzles and their split assignments when scaling. Independently built versions can share puzzles, so use canonical IDs when comparing versions. The [dataset storage and integrity contract](docs/architecture.md#versioned-datasets-phase-3b) describes the NPZ arrays, audit metadata, semantic fingerprint, and measured pilot statistics. `configs/datasets/training_v1_0.json` specifies the future 10,000-puzzle dataset.
 
+## Load and evaluate the pilot
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_dataloader.py
+.\.venv\Scripts\python.exe scripts/benchmark_dataloader.py
+.\.venv\Scripts\python.exe scripts/analyze_dataset_quality.py
+.\.venv\Scripts\python.exe scripts/evaluate_baselines.py
+.\.venv\Scripts\python.exe scripts/compare_generation_modes.py
+```
+
+```python
+from puzzle_pilot.data.loaders import LoaderConfig, make_loaders, transfer_batch
+
+loaders = make_loaders("datasets/v0.1", LoaderConfig(batch_size=32))
+train = loaders["train"]
+train.batch_sampler.set_epoch(0)
+batch = transfer_batch(next(iter(train)), "cpu")
+observation = batch["features"]
+```
+
+The dataset reads CPU tensors and caches compressed shards per process. Batches contain one board size, with feature shape `(B, 10, N, N)` and mask and target shapes `(B, N*N)`. The demo checks all 6,000 rows and transfers one batch of each size to CUDA when available. Start on Windows with batch size 32, zero workers, and unpinned memory. The measured loader comparison and evaluation protocols are in [the Phase 3C architecture notes](docs/architecture.md#pytorch-loading-and-evaluation-phase-3c).
+
+The exploratory scripts score actions on train and validation and run whole-puzzle episodes on validation. Use `--json` for all quality and baseline groups. Test loading checks structure only. The matched generator experiment runs in memory with fixed candidate budgets.
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -126,9 +150,9 @@ Use `--preserve-assignments <prior-dataset>` with a new output directory to reta
 | 2A | Expert solver | Complete |
 | 2B | Puzzle generator | Complete |
 | 3A | State encoding and in-memory policy samples | Complete |
-| 3B | Dataset construction, group splits, serialization, and integrity | Complete, awaiting review |
-| 3C | Dataset quality and readiness for training | Pending |
-| 4 | Custom neural network architecture | Planned |
+| 3B | Dataset construction, group splits, serialization, and integrity | Complete |
+| 3C | PyTorch loading, CUDA transfer, data quality, and observable baselines | Complete, awaiting review |
+| 4 | Custom neural network architecture | Pending |
 | 5 | Supervised learning | Planned |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
@@ -139,4 +163,4 @@ Use `--preserve-assignments <prior-dataset>` with a new output directory to reta
 
 ## Current progress
 
-Phase 3B produced the local v0.1 pilot with deep verification of every puzzle and sample. The raw arrays occupy 10,992,000 bytes and the compressed numerical shards occupy 619,114 bytes. Generated dataset artifacts are ignored by Git. See [the roadmap](docs/roadmap.md) for planned work.
+Phase 3C loaded the existing v0.1 pilot, verified transfer on the RTX A500, and measured four non-neural reference policies. On validation, forced-move-first achieved 97.16% expected one-step correctness and solved 68.72% of placement-only episodes. The pilot's singleton concentration and small puzzle count limit what these numbers say about other puzzles. See [the roadmap](docs/roadmap.md) for planned work.
