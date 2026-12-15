@@ -35,3 +35,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - A unique solution has one fixed set of queen cells. Its subsets capture different orders without duplicating a placement state. Sampling by depth gives early and late positions more even coverage than sampling uniformly over all subset ranks.
 - The canonical puzzle ID groups puzzle variants for a future split. The oriented layout and placed action IDs identify a sample's actual observation and keep action coordinates aligned.
 - A policy trained only on solution-consistent states sees no examples of undoing an incorrect decision. Any future recovery task needs states and actions that expose that behavior.
+
+## Phase 3B
+
+- Splitting by puzzle before sampling keeps different partial placements of the same solution out of other splits. The canonical fingerprint applies this rule across rotated, mirrored, and relabeled layouts.
+- File hashes detect changed bytes. The semantic fingerprint compares content across builds even when timestamps or archive bytes change. Deep verification can detect a wrong target that still looks numerically valid and has fresh checksums.
+- A uniformly random legal move is often correct near the end of a solution. Aggregate correctness can hide this depth effect, so report the baseline by size, depth, and split.
+- The pilot shows a shift toward singleton regions at larger sizes, where seed expansion is delayed. Compare growth modes within a size and track the effect on region composition and legal choices before scaling.

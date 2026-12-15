@@ -6,9 +6,9 @@
 | 1 | Region validation, queen placement, action masks, game status, ASCII demo, and tests | Complete |
 | 2A | Expert solver, bounded counting, action replay, independent reference checks, and benchmark | Complete |
 | 2B | Seeded puzzle generation, connected regions, uniqueness verification, canonical identities, and benchmark | Complete |
-| 3A | Versioned NumPy features, verified policy targets, trajectory and subset sampling, and validation | Complete, awaiting review |
-| 3B | Dataset construction and puzzle group splits | Pending |
-| 3C | Dataset validation and reporting | Pending |
+| 3A | Versioned NumPy features, verified policy targets, trajectory and subset sampling, and validation | Complete |
+| 3B | Reproducible dataset builds, puzzle splits, NPZ serialization, integrity checks, and verified v0.1 pilot | Complete, awaiting review |
+| 3C | Dataset quality and readiness for training | Pending |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised training and evaluation | Planned |
 | 6 | Fine-tuning and curriculum learning | Planned |

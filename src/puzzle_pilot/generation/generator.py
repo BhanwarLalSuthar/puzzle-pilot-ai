@@ -1,5 +1,6 @@
 """Solution-first generation with rejection sampling and bounded batches."""
 
+from collections.abc import Collection
 from numbers import Real
 from time import perf_counter
 
@@ -68,11 +69,13 @@ class PuzzleGenerator:
         require_unique: bool = True,
         max_attempts: int = 1000,
         max_seconds: float | None = None,
+        exclude_fingerprints: Collection[str] = (),
     ) -> GenerationBatch:
         """Return up to count distinct puzzles under an overall attempt budget.
 
         The optional time budget is checked between candidates. The current
         candidate may finish after the deadline.
+        Canonical fingerprints from a prior batch can be excluded on expansion.
         """
         count = _integer_at_least(count, 1, "count")
         size = _integer_at_least(size, 4, "size")
@@ -91,6 +94,7 @@ class PuzzleGenerator:
         attempts = valid = multiple = duplicates = planting_failures = last_accepted = 0
         puzzles: list[GeneratedPuzzle] = []
         seen: set[tuple[int, ...]] = set()
+        excluded = set(exclude_fingerprints)
         stop = "attempt limit"
         for _ in range(max_attempts):
             if max_seconds is not None and perf_counter() - start >= max_seconds:
@@ -116,7 +120,8 @@ class PuzzleGenerator:
             valid += 1
 
             identity = canonical_layout(layout)
-            if identity in seen:
+            fingerprint = layout_fingerprint(identity)
+            if identity in seen or fingerprint in excluded:
                 duplicates += 1
                 continue
             counted = self._solver.count_with_stats(board, limit=2)
@@ -132,7 +137,6 @@ class PuzzleGenerator:
                 raise RuntimeError("Generation invariant failed: unique answer differs from plant")
 
             sizes = np.bincount(board.regions.ravel(), minlength=size)
-            fingerprint = layout_fingerprint(identity)
             end = perf_counter()
             metrics = PuzzleMetrics(
                 size=size,

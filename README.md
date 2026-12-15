@@ -105,6 +105,18 @@ other_states = stratified_samples(
 
 Schema 1 represents the board as ten binary `float32` planes of shape `(10, N, N)`. Each label gives equal probability to all remaining solution queens. Trajectory samples also retain the expert's chosen action for single-action behavioural cloning. Features, targets, and identity metadata have separate fields. See [the feature and sampling contract](docs/architecture.md#state-encoding-and-policy-samples-phase-3a).
 
+## Build and verify a dataset
+
+```powershell
+.\.venv\Scripts\python.exe scripts/build_dataset.py --config configs/datasets/pilot_v0_1.json
+.\.venv\Scripts\python.exe scripts/verify_dataset.py --dataset datasets/v0.1 --deep
+.\.venv\Scripts\python.exe scripts/inspect_dataset.py --dataset datasets/v0.1
+```
+
+Pilot v0.1 contains 500 canonical unique puzzles and 6,000 states, with 100 puzzles per size from 4×4 through 8×8. Every size has 80 training, 10 validation, and 10 test puzzles. Each puzzle contributes 12 distinct states, including every available placement depth and the empty board. The build command deep-verifies an existing output in place. An exhausted attempt or runtime budget reports incomplete counts and leaves the destination unpublished.
+
+Use `--preserve-assignments <prior-dataset>` with a new output directory to retain prior puzzles and their split assignments when scaling. Independently built versions can share puzzles, so use canonical IDs when comparing versions. The [dataset storage and integrity contract](docs/architecture.md#versioned-datasets-phase-3b) describes the NPZ arrays, audit metadata, semantic fingerprint, and measured pilot statistics. `configs/datasets/training_v1_0.json` specifies the future 10,000-puzzle dataset.
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -113,9 +125,9 @@ Schema 1 represents the board as ten binary `float32` planes of shape `(10, N, N
 | 1 | Puzzle rules and game engine | Complete |
 | 2A | Expert solver | Complete |
 | 2B | Puzzle generator | Complete |
-| 3A | State encoding and in-memory policy samples | Complete, awaiting review |
-| 3B | Dataset construction and puzzle group splits | Pending |
-| 3C | Dataset validation and reporting | Pending |
+| 3A | State encoding and in-memory policy samples | Complete |
+| 3B | Dataset construction, group splits, serialization, and integrity | Complete, awaiting review |
+| 3C | Dataset quality and readiness for training | Pending |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised learning | Planned |
 | 6 | Fine-tuning and curriculum learning | Planned |
@@ -127,4 +139,4 @@ Schema 1 represents the board as ten binary `float32` planes of shape `(10, N, N
 
 ## Current progress
 
-Phase 3A adds observable feature encoding, multi-action supervision, and three deterministic in-memory sampling methods. The independent permutation checker verifies target correctness across all nonterminal subsets of the corrected 4×4 fixture. See [the roadmap](docs/roadmap.md) for planned work.
+Phase 3B produced the local v0.1 pilot with deep verification of every puzzle and sample. The raw arrays occupy 10,992,000 bytes and the compressed numerical shards occupy 619,114 bytes. Generated dataset artifacts are ignored by Git. See [the roadmap](docs/roadmap.md) for planned work.

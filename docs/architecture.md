@@ -5,7 +5,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
 - `solvers`: expert search, bounded counting, and action replay.
 - `generation`: seeded planting, connected region growth, uniqueness checks, and canonical layout identity.
-- `data`: observable feature encoding, verified policy targets, in-memory sampling, and validation.
+- `data`: observable feature encoding, verified policy targets, sampling, dataset building, and verification.
 - `models`: neural network definitions (future phase).
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
 - `evaluation`: correctness checks and benchmarks (future phases).
@@ -122,3 +122,38 @@ A future fully convolutional PyTorch policy can consume these spatial planes and
 ### Encoding benchmark
 
 The CPU benchmark used three fixed-seed unique puzzles per size and 15 timed passes. It measured generation and one-time solution verification separately. Across 4×4–8×8, median encoding time was 0.107–0.128 ms, target generation 0.072–0.080 ms, and board-aware validation 0.368–0.438 ms per state. A full trajectory took 1.693–3.669 ms and twelve stratified samples took 5.691–7.322 ms per puzzle in that run. Raw payload is 46N² bytes per sample, excluding Python objects and storage overhead.
+
+## Versioned datasets (Phase 3B)
+
+The build uses a versioned JSON configuration. Output paths are relative to the working directory unless absolute. Attempt and optional runtime limits apply per size. Runtime is checked between candidates and can cut off a request differently across machines. The pilot uses the attempt bound alone. If any size falls short, the builder reports all observed counts, removes its staging directory, and publishes no dataset. It never substitutes another size.
+
+The master seed is hashed with a purpose string and stable identifiers. A size's candidate stream depends on its size. Split priority depends on size and canonical fingerprint. A puzzle's sample seed depends on size and canonical fingerprint. Configuration key order and the presence of other sizes do not consume randomness from those streams. Python, NumPy, Git provenance, and effective configuration are recorded. To reproduce an exact build, use the same source and dependencies. Archive bytes, timestamps, and timings can vary across builds.
+
+The generator eliminates duplicate canonical fingerprints before sampling. The splitter ranks canonical puzzles separately at each size. It floors each split's exact quota, then distributes remaining slots to the largest fractional remainders. Ties go to train, validation, then test. Each puzzle's samples stay in that one split, including symmetry-equivalent layouts. The builder can import an existing verified dataset with `--preserve-assignments`. It retains those layouts and splits, excludes their fingerprints from new generation, and fills free slots. If existing assignments exceed the requested quotas, it rejects the expansion. Retained puzzles are sampled under the new config, so keeping splits does not guarantee keeping identical states across versions. Independently built versions can have overlapping puzzles and can assign them differently.
+
+The build holds puzzle metadata and one split-and-size numerical shard at a time. Each shard is a compressed NPZ loaded with `allow_pickle=False`. Zero-count splits still get correctly shaped empty files. The arrays are:
+
+| Name | Dtype | Shape for K samples |
+|---|---|---|
+| `features` | float32 | K × 10 × N × N |
+| `legal_action_masks` | bool | K × N² |
+| `correct_action_masks` | bool | K × N² |
+| `target_distributions` | float32 | K × N² |
+| `puzzle_indices` | int64 | K |
+| `placed_queen_counts` | int32 | K |
+| `expert_action_ids` | int64 | K, with −1 for an unavailable label |
+| `state_ids` | 64 ASCII bytes | K, with SHA-256 of the oriented state identity |
+
+`puzzles.jsonl` keeps the indexed region layouts, canonical IDs, split assignments, seeds, generator settings, solver statistics, and sampling settings. Verified solution action IDs are in the separate `audit` field. A future PyTorch input pipeline can group shards with the same board size and use only `features` as model observations. Mask and target arrays support supervision, while the remaining arrays and JSONL support grouping, analysis, or auditing.
+
+`manifest.json` records quotas, observed counts, schemas, status, file sizes, provenance, and the semantic fingerprint. `checksums.json` hashes the manifest and each data artifact and excludes its own bytes. The semantic fingerprint hashes canonical JSON for the ordered puzzle assignments, oriented layouts and audit actions, plus names, shapes, dtypes and decoded array bytes from shards in size and split order. It excludes timestamps, configuration paths, runtimes, and archive headers. A sibling temporary directory holds artifacts while the builder performs deep verification. A completed dataset is published by rename to a new path.
+
+The verifier checks bytes and structure from disk, cross-checks metadata references and statistics, and recomputes the content fingerprint. Deep mode reruns the solver from each empty puzzle and independently reconstructs every observed placement state. It compares recomputed features, masks, and probabilities to the stored arrays. Failure messages identify the artifact, puzzle, or sample.
+
+### Pilot observations
+
+Pilot v0.1 contains 100 puzzles and 1,200 samples at each size from 4×4 to 8×8. Its 15 compressed NPZ files occupy 619,114 bytes, compared with 10,992,000 bytes of decoded array payload. All 500 puzzles and 6,000 states passed deep verification after publication.
+
+Uniform legal-action correctness is the average of each state's correct action count divided by its legal action count. In this pilot it was 67.8%, 58.9%, 54.4%, 48.1%, and 40.8% for sizes 4–8. Overall, 15% of states had one legal action, 25.3% had every legal action correct, and 74.7% offered multiple legal actions including an incorrect option. The baseline varies with depth, including 17.7% for empty states and 100% at depth seven, which only contains 8×8 states.
+
+Puzzles with a singleton region accounted for 30% at size 4, 61% at size 5, and 100% at sizes 6–8. The latter sizes use delayed seed expansion. Size and growth method vary together in the pilot, so the observed shift should motivate matched comparisons at the same size during Phase 3C. The statistics describe the data and do not define difficulty levels.

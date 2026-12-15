@@ -1,0 +1,18 @@
+{
+  "dataset_version": "v1.0",
+  "feature_schema_version": 1,
+  "master_seed": 42,
+  "puzzle_counts": {"4": 500, "5": 1000, "6": 2000, "7": 3000, "8": 3500},
+  "samples_per_puzzle": 12,
+  "sampling_method": "stratified",
+  "split_ratios": {"train": 0.8, "validation": 0.1, "test": 0.1},
+  "generator": {
+    "max_plant_nodes": 10000,
+    "protect_seeds": null,
+    "solver_strategy": "mrv",
+    "forward_checking": true
+  },
+  "max_candidate_attempts": 50000,
+  "max_seconds_per_size": null,
+  "output_directory": "datasets/v1.0"
+}

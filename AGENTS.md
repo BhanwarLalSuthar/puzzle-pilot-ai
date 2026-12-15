@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 3A (state encoding and in-memory policy samples) is complete and awaiting owner review.** Phases 3B and 3C are pending.
+**Phase 3B (dataset construction, splitting, and integrity) is complete and awaiting owner review.** The v0.1 pilot has passed full deep verification. Phase 3C is pending.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -15,6 +15,8 @@ The solver extends a copy of the current board and uses the engine as the source
 Generation uses local seeded randomness, bounded attempts, solver-verified counts, and canonical layout identities. Keep playable boards separate from solution metadata. Future dataset work must group equivalent layouts by canonical identity across splits and record the generation settings that affect puzzle diversity.
 
 Feature schema 1 takes only observable board state. Keep solution targets, expert order, and identity metadata separate from model inputs. Verify uniqueness from an empty layout at the puzzle boundary and reuse that verification across states. Use oriented state identities for deduplication and canonical puzzle fingerprints for future split grouping.
+
+Split canonical puzzles before sampling and keep their states together. Treat built datasets as immutable local artifacts. To expand a dataset while keeping its evaluation assignments, supply the prior dataset with `--preserve-assignments` and choose a new output directory. The v1.0 configuration is a request specification for later work.
 
 ## Hardware and resource limits
 
