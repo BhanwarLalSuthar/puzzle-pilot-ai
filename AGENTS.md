@@ -1,0 +1,70 @@
+# PuzzlePilot AI Contributor Guide
+
+## Project vision
+
+Build a small AI model from scratch that learns to solve original constraint-based logical puzzles inspired by Queens-style puzzles. This is a learning-focused, production-quality portfolio project for Applied AI Engineer and Forward Deployed Engineer roles. Work is staged so that puzzle rules, expert solutions, datasets, models, and evaluation remain understandable and reproducible.
+
+## Current phase and scope
+
+**Phase 1 (puzzle rules and game engine) is complete and awaiting owner review.** Phase 0 has been reviewed. Start Phase 2 after the owner authorizes it.
+
+The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
+
+## Hardware and resource limits
+
+- Windows with Python 3.14 and Node.js 22.
+- Intel Core i7 (14 cores / 20 threads), 16 GB RAM.
+- NVIDIA RTX A500 Laptop GPU, 4 GB VRAM; NVIDIA driver 596.71, reporting CUDA driver support 13.2 at setup inspection.
+- Prefer small models, modest batch sizes, explicit device selection, and memory-aware experiments. Release temporary GPU allocations after checks. Do not require a separate CUDA Toolkit for official PyTorch wheels.
+
+## Roadmap
+
+0. Environment and repository setup.
+1. Puzzle rules and game engine.
+2. Expert solver and puzzle generator.
+3. Dataset generation and validation.
+4. Custom neural network architecture.
+5. Supervised learning.
+6. Fine-tuning and curriculum learning.
+7. Reinforcement learning.
+8. Playwright browser automation against only our own local puzzle environment.
+9. Computer vision using OpenCV.
+10. FastAPI and Next.js dashboard.
+11. Benchmarking, deployment, and documentation.
+
+## Engineering standards
+
+- Use readable, modular Python with type hints and meaningful docstrings.
+- Prefer simple, explicit designs over unnecessary abstractions.
+- Keep dependencies free/open source and add them only when their phase needs them. Avoid paid APIs and cloud infrastructure.
+- Preserve existing files and user changes. Do not claim unmeasured results.
+- Explain consequential engineering choices and tradeoffs in project documentation or the change summary.
+
+## Testing and quality
+
+- Add automated tests for implemented behavior and run relevant tests when changing code.
+- Use pytest for tests, Ruff for linting and formatting, and `pip check` for dependency consistency.
+- Keep environment checks actionable and fail clearly when a required capability is unavailable.
+- Do not add puzzle behavior or tests for unimplemented future phases.
+
+## Reproducible AI experiments
+
+- Set and record seeds for Python, NumPy, and PyTorch wherever randomness is used.
+- Record configuration, dependency versions, hardware/device, dataset provenance/splits, and the exact command used for each experiment.
+- Keep generated datasets, checkpoints, logs, and experiment outputs out of version control by default; preserve tracked placeholders as needed.
+- Report actual measurements only. Never fabricate training results, evaluation scores, or GPU capability.
+- Design future experiments for the 4 GB VRAM limit and record memory-relevant settings.
+
+## Documentation and mentoring
+
+- Keep README installation and verification instructions aligned with tested behavior.
+- Document architecture boundaries, roadmap status, setup decisions, and useful learning notes.
+- Clearly distinguish implemented functionality from plans.
+- Work one phase at a time. Explain important concepts before implementing them and keep changes reviewable for a learner.
+
+## Git workflow
+
+- Inspect `git status` before editing and preserve uncommitted user work.
+- Make focused changes and review the final diff/status.
+- Do not commit or push unless the project owner explicitly asks.
+- Do not introduce unrelated files or generated artifacts.

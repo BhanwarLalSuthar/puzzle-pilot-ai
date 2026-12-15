@@ -1,0 +1,18 @@
+# Development roadmap
+
+| Phase | Deliverable | Status |
+|---|---|---|
+| 0 | Environment, project structure, tooling, and documentation | Complete, reviewed |
+| 1 | Region validation, queen placement, action masks, game status, ASCII demo, and tests | Complete, awaiting review |
+| 2 | Expert solver and puzzle generator | Planned |
+| 3 | Dataset generation, schema, and validation | Planned |
+| 4 | Custom neural network architecture | Planned |
+| 5 | Supervised training and evaluation | Planned |
+| 6 | Fine-tuning and curriculum learning | Planned |
+| 7 | Reinforcement learning | Planned |
+| 8 | Playwright automation on our local puzzle UI | Planned |
+| 9 | OpenCV-based visual input | Planned |
+| 10 | FastAPI backend and Next.js dashboard | Planned |
+| 11 | Benchmarks, deployment, and complete documentation | Planned |
+
+Only move to a new phase after reviewing the prior phase. Never use external sites for browser automation; keep it within the project's own local puzzle environment.

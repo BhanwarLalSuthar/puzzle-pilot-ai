@@ -1,1 +1,77 @@
-# puzzle-pilot-ai
+# PuzzlePilot AI
+
+PuzzlePilot AI is a learning-focused engineering project that will build a small model from scratch to solve original constraint-based logical puzzles inspired by Queens-style puzzles. It is intended as a practical portfolio project for Applied AI Engineer and Forward Deployed Engineer roles.
+
+## Problem and learning goals
+
+The long-term problem is to represent a puzzle's constraints, generate reliable examples, and train and evaluate a model that can produce valid solutions. The project will make each step inspectable: puzzle rules, expert solving, data quality, neural network behavior, training progress, and evaluation.
+
+Learning goals include constraint modeling, search and solver design, supervised learning, fine-tuning and curriculum learning, reinforcement learning, experiment design, GPU-aware development, browser automation in a local environment, computer vision, and service/dashboard engineering.
+
+## Architecture
+
+The `src/puzzle_pilot` package is organized around environment/rules, solvers, models, training, evaluation, automation, and shared utilities. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions. Later phases may add a local browser interface and a FastAPI/Next.js dashboard.
+
+## Technology stack
+
+**Implemented in Phase 0:** Python, NumPy, PyTorch, pytest, Ruff, and a project-local virtual environment. PyTorch is configured for CUDA 12.8 and NVIDIA GPU use when a compatible wheel and driver are available.
+
+**Planned later:** Playwright for local browser automation, OpenCV for vision, FastAPI for a service, and Next.js for a dashboard. These are intentionally not installed in Phase 0.
+
+## Windows installation
+
+Use PowerShell from the repository root. The commands address `.venv` directly, so activation policy changes are unnecessary.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install numpy pytest ruff
+.\.venv\Scripts\python.exe -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+```
+
+The CUDA-enabled PyTorch wheel bundles the CUDA runtime libraries it needs. Install and maintain a sufficiently recent NVIDIA display driver; do not install the standalone CUDA Toolkit for this project. The system CUDA version shown by `nvidia-smi` is the driver's supported CUDA level and can differ from the runtime bundled in PyTorch. The project targets Python 3.14 and must use a matching Windows wheel; if the requested wheel is unavailable from the official index, do not substitute a CPU build silently.
+
+Verified direct dependency versions are pinned in `requirements*.txt`: NumPy 2.5.5, PyTorch 2.11.0+cu128, pytest 9.2.0, and Ruff 0.17.7. Install the CUDA-enabled PyTorch wheel with the explicit command above before installing the requirements files, so pip recognizes the installed CUDA build and does not select a different build. The driver currently reports CUDA 13.2 support; PyTorch itself uses its bundled CUDA 12.8 runtime.
+
+## Verify the environment
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify_environment.py
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\ruff check .
+.\.venv\Scripts\ruff format --check .
+.\.venv\Scripts\python.exe -m pip check
+```
+
+The verification script prints system and package details, performs a CUDA matrix multiplication, and checks a small neural network's forward pass, gradients, and optimizer update. GPU verification is marked failed if CUDA is unavailable or a check fails.
+
+## Run the puzzle engine demo
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_puzzle.py
+```
+
+The engine supports square boards of size 4 and up and uses zero-based coordinates. A solution has one queen in each row, column, and orthogonally connected region. Queens cannot touch, including diagonally. Distant diagonal sharing is legal.
+
+The demo shows placements, a rejected move, a flat Boolean action mask, a dead end, a solved board, and reset. On the supplied layout, the proposed last move at `(3, 2)` shares region 3 with `(2, 0)`. The demo preserves the supplied layout and uses a separate variant that assigns `(3, 2)` to region 2 for the completion walkthrough. See [engine architecture](docs/architecture.md) for state transitions, method behavior, and complexity.
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Environment and repository setup | Complete, reviewed |
+| 1 | Puzzle rules and game engine | Complete, awaiting review |
+| 2 | Expert solver and puzzle generator | Planned |
+| 3 | Dataset generation and validation | Planned |
+| 4 | Custom neural network architecture | Planned |
+| 5 | Supervised learning | Planned |
+| 6 | Fine-tuning and curriculum learning | Planned |
+| 7 | Reinforcement learning | Planned |
+| 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
+| 9 | Computer vision with OpenCV | Planned |
+| 10 | FastAPI and Next.js dashboard | Planned |
+| 11 | Benchmarking, deployment, and documentation | Planned |
+
+## Current progress
+
+Phase 1 adds the deterministic NumPy puzzle engine, ASCII renderer, demo, and automated tests. The engine can supply state, legal actions, and completion checks to future solvers and training code. See [the roadmap](docs/roadmap.md) for planned work.
