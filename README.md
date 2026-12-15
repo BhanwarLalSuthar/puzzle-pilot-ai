@@ -64,15 +64,35 @@ The demo shows placements, a rejected move, a flat Boolean action mask, a dead e
 
 `BacktrackingSolver().solve(board)` returns the first completion as an independent board, the actions needed to reach it, and search statistics. The default uses minimum remaining values (MRV) and forward checking on the CPU. `count_solutions(board, limit=2)` returns an exact count below the cutoff and a lower bound at the cutoff. Use `has_solution()` to check existence and `has_unique_solution()` to check uniqueness. See [solver design and counter definitions](docs/architecture.md#expert-solver-phase-2a).
 
+## Generate puzzles
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_generator.py
+.\.venv\Scripts\python.exe scripts/benchmark_generator.py
+.\.venv\Scripts\python.exe scripts/benchmark_generator.py --unprotected
+```
+
+```python
+from puzzle_pilot.generation import PuzzleGenerator
+
+generator = PuzzleGenerator(seed=42)
+puzzle = generator.generate(size=6, require_unique=True, max_attempts=300)
+batch = generator.generate_batch(5, size=6, max_attempts=300)
+```
+
+`puzzle.board` starts empty. The planted coordinates and replayable expert solution are separate fields. A single request raises `GenerationExhausted` if its budget runs out. The batch API returns the distinct puzzles it found with a stop reason and counters, including on partial completion. Distinctness covers rotations, reflections, and region relabeling within one batch.
+
+The measured default run produced 20 unique puzzles at each size from 4×4 to 8×8. At size 8 the default found 20 in 119 attempts, while plain growth found zero in 500 attempts. Delaying some seed expansions improves the measured yield and favors layouts with singleton regions. See [generation design and benchmark methodology](docs/architecture.md#procedural-generation-phase-2b).
+
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Environment and repository setup | Complete, reviewed |
 | 1 | Puzzle rules and game engine | Complete |
-| 2A | Expert solver | Complete, awaiting review |
-| 2B | Puzzle generator | Pending |
-| 3 | Dataset generation and validation | Planned |
+| 2A | Expert solver | Complete |
+| 2B | Puzzle generator | Complete, awaiting review |
+| 3 | Dataset generation and validation | Pending |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised learning | Planned |
 | 6 | Fine-tuning and curriculum learning | Planned |
@@ -84,4 +104,4 @@ The demo shows placements, a rejected move, a flat Boolean action mask, a dead e
 
 ## Current progress
 
-Phase 2A adds deterministic expert search, bounded counting, and replayable solution actions for empty and partially completed boards. An independent permutation checker verified exact totals of zero for the original layout, one for the corrected layout, and two for the 4×4 row-region layout. See [the roadmap](docs/roadmap.md) for planned work.
+Phase 2B adds seed-controlled puzzle generation, uniqueness validation, symmetry-aware identities, and bounded in-memory batches. The independent permutation checker verifies the exact solution counts of generated small boards. See [the roadmap](docs/roadmap.md) for planned work.

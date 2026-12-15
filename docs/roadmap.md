@@ -4,9 +4,9 @@
 |---|---|---|
 | 0 | Environment, project structure, tooling, and documentation | Complete, reviewed |
 | 1 | Region validation, queen placement, action masks, game status, ASCII demo, and tests | Complete |
-| 2A | Expert solver, bounded counting, action replay, independent reference checks, and benchmark | Complete, awaiting review |
-| 2B | Puzzle generator | Pending |
-| 3 | Dataset generation, schema, and validation | Planned |
+| 2A | Expert solver, bounded counting, action replay, independent reference checks, and benchmark | Complete |
+| 2B | Seeded puzzle generation, connected regions, uniqueness verification, canonical identities, and benchmark | Complete, awaiting review |
+| 3 | Dataset generation, schema, and validation | Pending |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised training and evaluation | Planned |
 | 6 | Fine-tuning and curriculum learning | Planned |

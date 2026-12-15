@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from puzzle_pilot.environment import PuzzleBoard, encode_action
 from puzzle_pilot.environment.rules import is_integer
 
-from .result import ExpertAction, SearchStats, SolveResult
+from .result import CountResult, ExpertAction, SearchStats, SolveResult
 
 
 class RowStrategy(StrEnum):
@@ -52,9 +52,17 @@ class BacktrackingSolver:
 
     def count_solutions(self, board: PuzzleBoard, limit: int = 2) -> int:
         """Count up to a positive integer limit. A result at the limit is a lower bound."""
+        return self.count_with_stats(board, limit).count
+
+    def count_with_stats(self, board: PuzzleBoard, limit: int = 2) -> CountResult:
+        """Count with the same cutoff as count_solutions and retain the search counters."""
         if not is_integer(limit) or limit < 1:
             raise ValueError("Solution count limit must be a positive integer")
-        return self._search(board, int(limit), SearchStats())
+        start = perf_counter()
+        stats = SearchStats()
+        count = self._search(board, int(limit), stats)
+        stats.elapsed_seconds = perf_counter() - start
+        return CountResult(count, int(limit), stats)
 
     def has_solution(self, board: PuzzleBoard) -> bool:
         """Return whether at least one completion exists."""
@@ -88,6 +96,8 @@ class BacktrackingSolver:
                 stats.pruned_branches += 1
                 return 0
             row, columns = candidates
+            stats.forced_nodes += len(columns) == 1
+            stats.candidate_columns += len(columns)
             found = 0
             for col in columns:
                 stats.placements_attempted += 1

@@ -6,11 +6,13 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 2A (expert solver) is complete and awaiting owner review.** Phase 0 and Phase 1 are complete. Phase 2B (puzzle generator) is pending.
+**Phase 2B (procedural puzzle generation) is complete and awaiting owner review.** Phase 3 (datasets) is pending.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
 The solver extends a copy of the current board and uses the engine as the source of placement rules. Preserve deterministic ordering, replayable expert actions, and independent permutation checks for small layouts. Treat bounded counts at the cutoff as lower bounds.
+
+Generation uses local seeded randomness, bounded attempts, solver-verified counts, and canonical layout identities. Keep playable boards separate from solution metadata. Future dataset work must group equivalent layouts by canonical identity across splits and record the generation settings that affect puzzle diversity.
 
 ## Hardware and resource limits
 

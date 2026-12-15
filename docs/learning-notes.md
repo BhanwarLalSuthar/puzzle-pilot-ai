@@ -20,3 +20,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Depth-first backtracking follows one choice until it finds a solution or exhausts that branch. MRV tries to expose hard choices early by selecting the row with the fewest candidates. Measure node counts and elapsed time together because inspecting more constraints at each node takes work.
 - Finding a solution proves existence. Uniqueness requires ruling out a second solution. A count that reaches the cutoff can be used as a lower bound.
 - Expert replay gives a future imitation learning system examples of feasible decisions in context. The successful sequence excludes failed attempts. The same position can have several moves that lead to a solution.
+
+## Phase 2B
+
+- Planting a solution first guarantees a witness. Growing a region by attaching an orthogonal neighbor preserves connectivity inductively. Counting completions then tells us whether the witness is unique.
+- Rejection sampling can spend most of its time discarding structurally valid boards. Delaying some seed growth improved measured yield at sizes 6–8 by creating more singleton regions, which also changes what an eventual model would see.
+- A canonical key removes superficial variation from a layout. A rotated puzzle can look different while preserving the exact constraint structure. Future splits should use this key across batches and also evaluate broader diversity.
+- Benchmark search metrics on matched inputs and the same cutoff. A forced row decision under MRV measures one solver's search choices. Singleton counts and search counters alone do not establish difficulty for people or learned policies.

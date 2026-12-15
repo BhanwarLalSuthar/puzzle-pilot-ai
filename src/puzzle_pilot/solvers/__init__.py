@@ -1,6 +1,13 @@
 """Deterministic expert search for region queen puzzles."""
 
 from .backtracking import BacktrackingSolver, RowStrategy
-from .result import ExpertAction, SearchStats, SolveResult
+from .result import CountResult, ExpertAction, SearchStats, SolveResult
 
-__all__ = ["BacktrackingSolver", "ExpertAction", "RowStrategy", "SearchStats", "SolveResult"]
+__all__ = [
+    "BacktrackingSolver",
+    "CountResult",
+    "ExpertAction",
+    "RowStrategy",
+    "SearchStats",
+    "SolveResult",
+]
