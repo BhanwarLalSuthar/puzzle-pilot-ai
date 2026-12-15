@@ -1,1 +1,6 @@
-"""Expert puzzle solvers, to be implemented in Phase 2."""
+"""Deterministic expert search for region queen puzzles."""
+
+from .backtracking import BacktrackingSolver, RowStrategy
+from .result import ExpertAction, SearchStats, SolveResult
+
+__all__ = ["BacktrackingSolver", "ExpertAction", "RowStrategy", "SearchStats", "SolveResult"]

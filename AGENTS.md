@@ -6,9 +6,11 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 1 (puzzle rules and game engine) is complete and awaiting owner review.** Phase 0 has been reviewed. Start Phase 2 after the owner authorizes it.
+**Phase 2A (expert solver) is complete and awaiting owner review.** Phase 0 and Phase 1 are complete. Phase 2B (puzzle generator) is pending.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
+
+The solver extends a copy of the current board and uses the engine as the source of placement rules. Preserve deterministic ordering, replayable expert actions, and independent permutation checks for small layouts. Treat bounded counts at the cutoff as lower bounds.
 
 ## Hardware and resource limits
 
@@ -21,7 +23,7 @@ The engine uses zero-based coordinates and one queen per row, column, and region
 
 0. Environment and repository setup.
 1. Puzzle rules and game engine.
-2. Expert solver and puzzle generator.
+2. Expert solver (2A) and puzzle generator (2B).
 3. Dataset generation and validation.
 4. Custom neural network architecture.
 5. Supervised learning.

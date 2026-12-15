@@ -3,8 +3,9 @@
 | Phase | Deliverable | Status |
 |---|---|---|
 | 0 | Environment, project structure, tooling, and documentation | Complete, reviewed |
-| 1 | Region validation, queen placement, action masks, game status, ASCII demo, and tests | Complete, awaiting review |
-| 2 | Expert solver and puzzle generator | Planned |
+| 1 | Region validation, queen placement, action masks, game status, ASCII demo, and tests | Complete |
+| 2A | Expert solver, bounded counting, action replay, independent reference checks, and benchmark | Complete, awaiting review |
+| 2B | Puzzle generator | Pending |
 | 3 | Dataset generation, schema, and validation | Planned |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised training and evaluation | Planned |

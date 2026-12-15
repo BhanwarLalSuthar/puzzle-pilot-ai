@@ -55,13 +55,23 @@ The engine supports square boards of size 4 and up and uses zero-based coordinat
 
 The demo shows placements, a rejected move, a flat Boolean action mask, a dead end, a solved board, and reset. On the supplied layout, the proposed last move at `(3, 2)` shares region 3 with `(2, 0)`. The demo preserves the supplied layout and uses a separate variant that assigns `(3, 2)` to region 2 for the completion walkthrough. See [engine architecture](docs/architecture.md) for state transitions, method behavior, and complexity.
 
+## Run the expert solver
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_solver.py
+.\.venv\Scripts\python.exe scripts/benchmark_solver.py
+```
+
+`BacktrackingSolver().solve(board)` returns the first completion as an independent board, the actions needed to reach it, and search statistics. The default uses minimum remaining values (MRV) and forward checking on the CPU. `count_solutions(board, limit=2)` returns an exact count below the cutoff and a lower bound at the cutoff. Use `has_solution()` to check existence and `has_unique_solution()` to check uniqueness. See [solver design and counter definitions](docs/architecture.md#expert-solver-phase-2a).
+
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Environment and repository setup | Complete, reviewed |
-| 1 | Puzzle rules and game engine | Complete, awaiting review |
-| 2 | Expert solver and puzzle generator | Planned |
+| 1 | Puzzle rules and game engine | Complete |
+| 2A | Expert solver | Complete, awaiting review |
+| 2B | Puzzle generator | Pending |
 | 3 | Dataset generation and validation | Planned |
 | 4 | Custom neural network architecture | Planned |
 | 5 | Supervised learning | Planned |
@@ -74,4 +84,4 @@ The demo shows placements, a rejected move, a flat Boolean action mask, a dead e
 
 ## Current progress
 
-Phase 1 adds the deterministic NumPy puzzle engine, ASCII renderer, demo, and automated tests. The engine can supply state, legal actions, and completion checks to future solvers and training code. See [the roadmap](docs/roadmap.md) for planned work.
+Phase 2A adds deterministic expert search, bounded counting, and replayable solution actions for empty and partially completed boards. An independent permutation checker verified exact totals of zero for the original layout, one for the corrected layout, and two for the 4×4 row-region layout. See [the roadmap](docs/roadmap.md) for planned work.

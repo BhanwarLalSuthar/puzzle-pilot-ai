@@ -3,7 +3,7 @@
 The repository uses a `src` layout so package imports resolve from the installed project rather than accidentally depending on the repository root.
 
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
-- `solvers`: expert search and puzzle generation (future phase).
+- `solvers`: expert search, bounded counting, and action replay. Puzzle generation is pending in Phase 2B.
 - `models`: neural network definitions (future phase).
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
 - `evaluation`: correctness checks and benchmarks (future phases).
@@ -43,3 +43,24 @@ For side length N, treating region labels as fixed-size values:
 | Copy a board, take a matrix snapshot, or render | O(N²) | O(N²) |
 
 The engine recomputes masks from the matrices. This keeps placement and validation consistent and avoids maintaining cached conflict data after removal or reset. Persistent board state occupies O(N²) space.
+
+## Expert solver (Phase 2A)
+
+`BacktrackingSolver` copies the caller's board once to start a search. Each recursive visit checks for a solved board, reads the existing placement mask, selects one unfilled row, and tries its legal columns in ascending order. It finishes exploring a child before moving to the next column. Each placement is undone when that child returns, including on a counting cutoff. Choosing one row per node partitions the completions by their column in that row. Even when the chosen row varies with the position, each completion has one path.
+
+`RowStrategy.FIRST` selects the lowest unfilled row. `RowStrategy.MRV` selects the unfilled row with the fewest legal candidates and breaks ties by row index. Optional forward checking rejects any position where a required row, column, or region has neither an existing queen nor a candidate. Such a constraint cannot become satisfiable by adding queens, so pruning it preserves solution counts. Candidate coverage is only a necessary condition because future choices can conflict with one another.
+
+`solve` stops at the first completion and returns an independent solved board with an ordered tuple of `ExpertAction(row, col, action_id)` values. Each action belongs to the successful path and adds a queen to the input state. Replaying the tuple reproduces the board. A solved input returns an empty tuple and a solved snapshot. A failed search returns no board and an empty tuple. For future imitation learning, replay can pair each intermediate observation with the expert's next action. This demonstrates a route to a completion. Other routes can also be valid.
+
+`count_solutions(board, limit)` stops at a positive integer cutoff. A result below the cutoff is exact. A result equal to it guarantees at least that many completions. Existence uses limit 1 and uniqueness uses limit 2. A single solved board proves existence. Proving uniqueness also requires ruling out every other completion.
+
+| Solve statistic | Counts |
+|---|---|
+| Nodes visited | Recursive entries, including the root and solved or pruned entries |
+| Placements attempted | Child edges explored through legal placements |
+| Backtracks | Explored edges whose child subtree returned zero solutions |
+| Pruned branches | Visited positions rejected by an enabled forward check |
+| Maximum depth | Most new placements on a visited path, with the input at depth zero |
+| Elapsed seconds | Wall time from search setup through restoration and result snapshot creation, measured with `perf_counter()` |
+
+For board size N and U unfilled rows, a node has at most as many children as unused columns. The tree has O(U!) nodes in the worst case. Each node or attempted placement uses O(N²) engine work, so overall worst-case time is O(N² · U!). The board, retained row candidates across the stack, and temporary grids use O(N²) peak space. Recursion depth is at most U. MRV and forward checking add scans per node in exchange for the possibility of visiting fewer nodes. The standalone benchmark reports both effects for a first-solution objective, including an unsolvable fixture that requires exhaustive search.
