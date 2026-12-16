@@ -1,0 +1,15 @@
+{
+  "name": "PuzzlePilot-Net V1",
+  "input_channels": 10,
+  "hidden_channels": 64,
+  "residual_blocks": 4,
+  "kernel_size": 3,
+  "padding": 1,
+  "groups": 8,
+  "activation": "relu",
+  "output_channels": 1,
+  "dropout": false,
+  "precision": "float32",
+  "seed": 42,
+  "feature_schema_version": 1
+}

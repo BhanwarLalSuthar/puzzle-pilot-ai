@@ -141,7 +141,8 @@ def evaluate_actions(root: Path, split: str) -> dict:
     return report
 
 
-def _episodes(episodes: list[Episode], puzzles: int) -> dict:
+def episode_summary(episodes: list[Episode], puzzles: int) -> dict:
+    """Summarize outcomes from the common placement-only rollout engine."""
     return {
         "distinct_puzzles": puzzles,
         "episodes": len(episodes),
@@ -170,11 +171,11 @@ def evaluate_rollouts(root: Path, *, trials: int = 50, seed: int = 42) -> dict:
                 episode = rollout(board, partial(choose_action, policy, rng=rng))
                 by_size[puzzle.size].append(episode)
         report[policy.value] = {
-            "overall": _episodes(
+            "overall": episode_summary(
                 [ep for events in by_size.values() for ep in events], len(puzzles)
             ),
             "by_size": {
-                size: _episodes(events, sum(p.size == size for p in puzzles))
+                size: episode_summary(events, sum(p.size == size for p in puzzles))
                 for size, events in sorted(by_size.items())
             },
         }

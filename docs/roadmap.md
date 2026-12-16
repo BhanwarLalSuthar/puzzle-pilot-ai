@@ -8,9 +8,9 @@
 | 2B | Seeded puzzle generation, connected regions, uniqueness verification, canonical identities, and benchmark | Complete |
 | 3A | Versioned NumPy features, verified policy targets, trajectory and subset sampling, and validation | Complete |
 | 3B | Reproducible dataset builds, puzzle splits, NPZ serialization, integrity checks, and verified v0.1 pilot | Complete |
-| 3C | PyTorch loading, CUDA transfer verification, dataset quality, and non-neural baselines | Complete, awaiting review |
-| 4 | Custom neural network architecture | Pending |
-| 5 | Supervised training and evaluation | Planned |
+| 3C | PyTorch loading, CUDA transfer verification, dataset quality, and non-neural baselines | Complete |
+| 4 | Spatial residual policy, action masking, diagnostic gradients, and untrained baselines | Complete, awaiting review |
+| 5 | Supervised training and evaluation | Pending |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
 | 8 | Playwright automation on our local puzzle UI | Planned |

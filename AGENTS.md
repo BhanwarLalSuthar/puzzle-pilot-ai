@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 3C (PyTorch data loading and non-neural evaluation) is complete and awaiting owner review.** Phase 4 is pending. The v0.1 pilot is an immutable local evaluation artifact.
+**Phase 4 (PuzzlePilot-Net V1 architecture) is complete and awaiting owner review.** Phase 5 and model training are pending. The v0.1 pilot is an immutable local evaluation artifact.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -19,6 +19,8 @@ Feature schema 1 takes only observable board state. Keep solution targets, exper
 Split canonical puzzles before sampling and keep their states together. Treat built datasets as immutable local artifacts. To expand a dataset while keeping its evaluation assignments, supply the prior dataset with `--preserve-assignments` and choose a new output directory. The v1.0 configuration is a request specification for later work.
 
 Keep loader batches homogeneous in board size and move only the current batch to the target device. Use train and validation for exploratory label analysis and validation for full-puzzle baseline rollouts. Reserve test labels for final evaluation. Report both action correctness and completion rate, with size, depth, and singleton breakdowns where applicable.
+
+The policy takes only the observable feature tensor and returns one raw logit per cell in row-major order. Apply legal action masking separately and treat terminal rows as having no available action. Phase 4 measurements describe seeded, randomly initialized models and diagnostic gradients.
 
 ## Hardware and resource limits
 

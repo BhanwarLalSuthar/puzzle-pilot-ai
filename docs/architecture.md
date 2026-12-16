@@ -6,7 +6,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `solvers`: expert search, bounded counting, and action replay.
 - `generation`: seeded planting, connected region growth, uniqueness checks, and canonical layout identity.
 - `data`: observable feature encoding, verified policy targets, sampling, dataset integrity, and PyTorch loading.
-- `models`: neural network definitions (future phase).
+- `models`: PuzzlePilot-Net V1 and legal action masking.
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
 - `evaluation`: observable placement baselines, rollout metrics, and dataset quality.
 - `automation`: browser interaction confined to the local puzzle environment (future phase).
@@ -177,3 +177,57 @@ Exploratory quality and action reports open label-bearing shards only for train 
 Complete episodes start from empty validation boards. Each policy acts until the engine records a solved or dead-end state. A policy error is reported separately. An incorrect but legal action does not terminate an episode early. There were 50 distinct validation puzzles, with 50 seeded episodes per puzzle for policies with a random fallback and one for deterministic first-legal. The measured validation action accuracy / full solve rates were 53.79% / 2.56% random, 61.17% / 4.00% first, 87.64% / 17.72% singleton-first, and 97.16% / 68.72% forced-move-first. Repeated episodes estimate policy variation on the same small group of puzzles.
 
 The matched experiment used 300 candidates per mode and size across seeds 42 and 43. Standard growth accepted 11, 2, and 0 unique puzzles at sizes 6, 7, and 8. Delayed growth accepted 182, 71, and 62. Delayed accepted puzzles had mean singleton counts of 3.05, 3.08, and 4.08 and every accepted puzzle had a singleton. The standard 8×8 arm provided no accepted distribution to compare. Future dataset work can measure alternative growth mixes and reserve evaluation slices without an available singleton action. Keep the production generator setting fixed until diversity and acceptance have been evaluated together.
+
+## PuzzlePilot-Net V1 (Phase 4)
+
+```mermaid
+flowchart TD
+    A["Observed features (B, 10, N, N)"] --> B["3×3 Conv → GroupNorm → ReLU (B, 64, N, N)"]
+    B --> C["Four residual blocks (B, 64, N, N)"]
+    C --> D["1×1 linear convolution (B, 1, N, N)"]
+    D --> E["Row-major raw logits (B, N²)"]
+    E --> G["Legal logits, probabilities, or action"]
+    F["Engine legal mask (B, N²)"] --> G
+```
+
+Trainable convolution weights mix input channels over neighboring cells. Reusing those weights at each grid position keeps the parameter count independent of board size. Stride one and padding one preserve the spatial dimensions of each 3×3 convolution. The 1×1 head combines the learned channels into a scalar at each cell. Its flattened index is `row * N + column`. The forward method takes only the observable features and emits raw logits.
+
+Each block computes `ReLU(x + F(x))`, where `F` contains two 3×3 convolutions with their own GroupNorm layers and a ReLU after the first normalization. The residual path adds the original information and provides a shorter route for gradients. GroupNorm normalizes groups of channels and spatial cells per example and learns a scale and offset per channel, so the architecture supports batch size one. ReLU clips negative activations to zero. The four blocks own independent parameters.
+
+Kaiming normal initialization scales the stem and trunk weights for ReLU. GroupNorm scales start at one and offsets at zero. The linear head uses Xavier uniform with unit gain and a zero bias. Construction uses a local seeded CPU generator and restores the CPU random state used by the layer constructors. The checked-in configuration uses seed 42. Forward passes reuse these parameters. A diagnostic scalar made from legal raw logits produced finite gradients through the stem, all blocks, and the head. The parameters matched their original values after backward and the gradients were cleared.
+
+| Trainable layer | Calculation | Scalars |
+|---|---|---:|
+| Stem convolution | 10 × 64 × 3 × 3 | 5,760 |
+| Eight residual convolutions | 8 × 64 × 64 × 3 × 3 | 294,912 |
+| Nine GroupNorm layers | 9 × 64 × 2 | 1,152 |
+| Policy convolution and bias | 64 × 1 + 1 | 65 |
+| Total | | 301,889 |
+
+Raw float32 parameters consume 1,207,556 bytes (about 1.15 MiB). Legal masking sets illegal logits to negative infinity. Softmax of finite legal logits normalizes over the remaining cells and gives illegal cells exactly zero probability. All-illegal rows return zero probabilities and a selection sentinel of `-1`. Stop at the engine's terminal state before applying an action. Greedy ties use the lowest action ID. Sampling can use a caller-supplied generator on the logits' device.
+
+The model scores cells independently of any explicit constraint search. Four residual blocks limit how far information travels through convolutions. A legal high score alone gives no guarantee of a completion. Phase 5 can use the verified target distribution over remaining solution cells as the supervision target for legal masked log probabilities. Full validation rollouts will still be needed to detect failures after an early placement.
+
+### CPU and GPU measurements
+
+The benchmark used real training inputs, four CPU threads, and five measurements after two warmups per case. Inference ran in inference mode. The diagnostic timings include a forward pass and backward on a mean of legal logits. Copies were timed separately with CUDA synchronization.
+
+| Board at batch 32 | CPU forward / diagnostic | GPU forward / diagnostic | GPU inference allocated / reserved | GPU diagnostic allocated / reserved |
+|---|---:|---:|---:|---:|
+| 4×4 | 2.484 / 9.320 ms | 0.934 / 3.255 ms | 1.94 / 2.00 MiB | 3.71 / 4.00 MiB |
+| 6×6 | 2.795 / 9.064 ms | 1.044 / 3.510 ms | 2.75 / 4.00 MiB | 8.25 / 28.00 MiB |
+| 8×8 | 3.990 / 13.263 ms | 1.079 / 3.669 ms | 3.88 / 6.00 MiB | 12.88 / 32.00 MiB |
+
+At 8×8 with batch 128, the diagnostic peaked at 44.52 MiB allocated and 64.00 MiB reserved. Those are PyTorch allocator measurements for the tested operations. Start Phase 5 at batch 32, then measure the full update step. For scale, two float32 optimizer state arrays per parameter would add roughly 2.30 MiB beyond weights and gradients. Saved activations, optimizer temporaries, allocator workspaces, and device context also affect actual training memory.
+
+### Before-training validation
+
+Each initialization seed scored the same 600 validation states and ran one deterministic episode per validation puzzle, across 50 distinct puzzles. The target mask was read for scoring after greedy selection.
+
+| Seed | Overall actions | Mixed choices | Empty boards | No singleton move | No forced move | Complete solves |
+|---:|---:|---:|---:|---:|---:|---:|
+| 42 | 53.33% | 38.19% | 12.00% | 65.81% | 21.74% | 2.00% |
+| 43 | 58.33% | 44.81% | 18.00% | 72.65% | 21.74% | 2.00% |
+| 44 | 62.67% | 50.55% | 14.00% | 78.21% | 34.78% | 0.00% |
+
+The mean and sample SD over initializations were 58.11% and 4.67 percentage points for overall actions, and 1.33% and 1.15 points for solves. A size-stratified bootstrap resampled whole puzzles with their states and seed outcomes intact. Its 95% intervals were 55.78–60.50% and 0.00–3.33%, respectively. The no-forced slice contains only 23 states. Model training is pending in Phase 5.

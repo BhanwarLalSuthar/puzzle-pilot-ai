@@ -141,6 +141,16 @@ The dataset reads CPU tensors and caches compressed shards per process. Batches 
 
 The exploratory scripts score actions on train and validation and run whole-puzzle episodes on validation. Use `--json` for all quality and baseline groups. Test loading checks structure only. The matched generator experiment runs in memory with fixed candidate budgets.
 
+## Inspect PuzzlePilot-Net V1
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_model.py
+.\.venv\Scripts\python.exe scripts/benchmark_model.py
+.\.venv\Scripts\python.exe scripts/evaluate_untrained.py
+```
+
+The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw logits while preserving the board grid. It uses a 64-channel stem, four residual blocks with GroupNorm and ReLU, and a 1×1 policy head. The default seed is 42 and the model has **301,889 trainable parameters**. Use the separate masking functions to constrain action selection to the engine's legal moves. The demo verifies gradient flow with randomly initialized weights. Model training has yet to begin. See [the Phase 4 architecture and measurements](docs/architecture.md#puzzlepilot-net-v1-phase-4).
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -151,9 +161,9 @@ The exploratory scripts score actions on train and validation and run whole-puzz
 | 2B | Puzzle generator | Complete |
 | 3A | State encoding and in-memory policy samples | Complete |
 | 3B | Dataset construction, group splits, serialization, and integrity | Complete |
-| 3C | PyTorch loading, CUDA transfer, data quality, and observable baselines | Complete, awaiting review |
-| 4 | Custom neural network architecture | Pending |
-| 5 | Supervised learning | Planned |
+| 3C | PyTorch loading, CUDA transfer, data quality, and observable baselines | Complete |
+| 4 | PuzzlePilot-Net V1 architecture and untrained evaluation | Complete, awaiting review |
+| 5 | Supervised learning | Pending |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
@@ -163,4 +173,4 @@ The exploratory scripts score actions on train and validation and run whole-puzz
 
 ## Current progress
 
-Phase 3C loaded the existing v0.1 pilot, verified transfer on the RTX A500, and measured four non-neural reference policies. On validation, forced-move-first achieved 97.16% expected one-step correctness and solved 68.72% of placement-only episodes. The pilot's singleton concentration and small puzzle count limit what these numbers say about other puzzles. See [the roadmap](docs/roadmap.md) for planned work.
+The untrained greedy policy averaged 58.11% one-step correctness and 1.33% full-puzzle solves on validation across seeds 42, 43, and 44. The existing forced-move-first rule achieved 97.16% and 68.72% on the same split. The pilot's singleton concentration and small puzzle count limit both comparisons. See [the roadmap](docs/roadmap.md) for planned work.

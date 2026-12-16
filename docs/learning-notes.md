@@ -49,3 +49,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Timing the first batch measures worker startup and cold decompression as well as loading. Timing warmed epochs isolates recurring costs. On this Windows pilot, zero workers gave faster startup and higher steady throughput at batch size 32.
 - A policy can be accurate on clean partial states while failing most complete puzzles. One legal but incorrect choice can prevent completion. Keep one-step correctness and engine-measured solve rate as separate outcomes.
 - Singleton cells and sole candidates expose useful structural information. Measure performance on examples where these shortcuts are absent and preserve the held-out test set for final evaluation.
+
+## Phase 4
+
+- A convolution learns a local pattern and applies it at every grid position. A 1×1 head can score each cell without fixing the number of output actions at construction.
+- A residual block learns a correction to its input. GroupNorm normalizes within an example, which is useful for the same model on both full batches and single boards.
+- Logits are raw scores. Legal masking and softmax turn them into probabilities on the permitted actions. A terminal board has no such distribution, so its probability row is zero and its action is the no-move sentinel.
+- Backward computes gradients of a scalar with respect to parameters. The diagnostic checks connectivity while keeping the random weights intact. One-step action accuracy on existing partial states can be much higher than the rate of completing a puzzle from scratch.

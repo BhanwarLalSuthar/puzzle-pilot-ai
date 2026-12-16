@@ -99,6 +99,17 @@ class Episode:
 
 def rollout(board: PuzzleBoard, select: Callable[[Observation], int | None]) -> Episode:
     """Play an empty-board episode with engine terminal checks and no hidden labels."""
+    return _rollout(board, lambda _, observation: select(observation))
+
+
+def rollout_board(board: PuzzleBoard, select: Callable[[PuzzleBoard], int | None]) -> Episode:
+    """Use a policy that encodes the observable board from a read-isolated copy."""
+    return _rollout(board, lambda current, _: select(current.copy()))
+
+
+def _rollout(
+    board: PuzzleBoard, select: Callable[[PuzzleBoard, Observation], int | None]
+) -> Episode:
     if board.queen_count:
         raise ValueError("Rollouts require an empty input board")
     start = perf_counter()
@@ -107,7 +118,7 @@ def rollout(board: PuzzleBoard, select: Callable[[Observation], int | None]) -> 
     moves = 0
     while state is GameStatus.IN_PROGRESS:
         observation = Observation.from_board(board)
-        action = select(observation)
+        action = select(board, observation)
         if (
             not is_integer(action)
             or not 0 <= int(action) < board.size**2
