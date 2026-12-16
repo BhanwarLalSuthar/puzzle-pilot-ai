@@ -149,7 +149,7 @@ The exploratory scripts score actions on train and validation and run whole-puzz
 .\.venv\Scripts\python.exe scripts/evaluate_untrained.py
 ```
 
-The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw logits while preserving the board grid. It uses a 64-channel stem, four residual blocks with GroupNorm and ReLU, and a 1×1 policy head. The default seed is 42 and the model has **301,889 trainable parameters**. Use the separate masking functions to constrain action selection to the engine's legal moves. The demo verifies gradient flow with randomly initialized weights. Model training has yet to begin. See [the Phase 4 architecture and measurements](docs/architecture.md#puzzlepilot-net-v1-phase-4).
+The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw logits while preserving the board grid. It uses a 64-channel stem, four residual blocks with GroupNorm and ReLU, and a 1×1 policy head. The default seed is 42 and the model has **301,889 trainable parameters**. Use the separate masking functions to constrain action selection to the engine's legal moves. The demo verifies gradient flow with randomly initialized weights. See [the Phase 4 architecture and measurements](docs/architecture.md#puzzlepilot-net-v1-phase-4).
 
 ## Run supervised diagnostics
 
@@ -160,6 +160,20 @@ The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw lo
 ```
 
 Phase 5A adds FP32 supervised updates with legal masked cross-entropy, AdamW and gradient norm clipping. The demo makes one measured update and verifies that a temporary checkpoint reproduces a subsequent step. The fixed-batch diagnostic uses 32 distinct training states from 6×6 boards and saves sample IDs and measurements under `experiments/phase5a/`. The benchmark measures isolated full updates including transfer from the host. See [the mathematics, checkpoint format and measurements](docs/architecture.md#supervised-learning-primitives-phase-5a).
+
+## Run the full supervised experiment
+
+From the repository root, use the existing CUDA-enabled virtual environment and the v0.1 pilot. A fresh experiment profiles isolated updates, resets to seed 42, and records an untrained validation pass before the first optimizer update.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_supervised.py --config configs/training/supervised_experiment_v1.json
+.\.venv\Scripts\python.exe scripts/evaluate_supervised.py --run experiments/supervised_v1_seed42
+.\.venv\Scripts\python.exe scripts/generate_training_report.py --run experiments/supervised_v1_seed42
+```
+
+Open `experiments/supervised_v1_seed42/training_report.html` directly in a browser. The run directory also has the exact settings, environment and revision, per-epoch CSV and JSONL logs, CUDA profile, and separate initial, best-KL, best-solve, and last checkpoints. A fresh invocation uses a timestamped directory if the default exists. Pass the printed directory to the evaluation and report commands.
+
+Resume an interrupted run from its last completed epoch with `.\.venv\Scripts\python.exe scripts/train_supervised.py --resume experiments/supervised_v1_seed42`. Resumption restores AdamW, scheduler and patience state, RNG, and sampler epoch. The v0.1 test split is reserved for Phase 5C. [Experiment design, settings, and results](docs/architecture.md#full-supervised-experiment-phase-5b)
 
 ## Roadmap
 
@@ -174,7 +188,7 @@ Phase 5A adds FP32 supervised updates with legal masked cross-entropy, AdamW and
 | 3C | PyTorch loading, CUDA transfer, data quality, and observable baselines | Complete |
 | 4 | PuzzlePilot-Net V1 architecture and untrained evaluation | Complete |
 | 5A | Supervised loss, metrics, AdamW, single steps, and diagnostic learning | Complete, awaiting review |
-| 5B | Full supervised training | Pending |
+| 5B | Full supervised training | Complete, awaiting review |
 | 5C | Supervised model evaluation | Pending |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
@@ -185,4 +199,4 @@ Phase 5A adds FP32 supervised updates with legal masked cross-entropy, AdamW and
 
 ## Current progress
 
-The fixed 32-state diagnostic achieved 100% top-1 action correctness, 99.9896% correct probability mass, and KL 0.00012460 after 500 updates. These are memorization results on the states used for the updates. Full supervised training and evaluation remain pending.
+The seed-42 CUDA run completed 12 epochs and 1,800 optimizer updates. Epoch 2 recorded the lowest validation KL (0.274026), 98.17% top-1 on 600 validation states, and 37/50 complete greedy solves. Initialization scored 53.33% top-1 and solved 1/50. The final model reached 99.17% top-1 and 37/50 solves while validation KL rose to 0.619846. Independent test evaluation remains pending in Phase 5C.

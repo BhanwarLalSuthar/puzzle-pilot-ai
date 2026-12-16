@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import torch
+from numpy.typing import ArrayLike
 from torch import Tensor
 
 from puzzle_pilot.data.encoding import FeatureChannel
@@ -50,7 +51,7 @@ def merge_metrics(groups: Iterable[PolicyMetrics]) -> PolicyMetrics:
 
 def decision_slices(
     batch: Mapping[str, Any],
-    regions_by_index: Mapping[int, list[list[int]]],
+    regions_by_index: Mapping[int, ArrayLike],
 ) -> dict[str, Tensor]:
     """Prepare reporting slices on the host using only observations and layout metadata."""
     legal_rows = batch["legal_action_mask"].cpu().numpy()
@@ -78,6 +79,32 @@ def policy_metrics(
     cross_entropy_rows: Tensor | None = None,
 ) -> dict[str, PolicyMetrics]:
     """Score one batch. Supply optional observable slices and reuse the forward loss."""
+    names, sums = policy_metric_sums(
+        logits, legal, correct, target, slices=slices, cross_entropy_rows=cross_entropy_rows
+    )
+    return summarize_metric_sums(names, sums)
+
+
+def summarize_metric_sums(names: tuple[str, ...], sums: Tensor) -> dict[str, PolicyMetrics]:
+    """Transfer accumulated totals once and divide by each group's sample count."""
+    result = {}
+    for name, (count, informative_count, *totals) in zip(names, sums.tolist(), strict=True):
+        means = [total / count if count else None for total in totals]
+        result[name] = PolicyMetrics(int(count), int(informative_count), *means)
+    return result
+
+
+@torch.no_grad()
+def policy_metric_sums(
+    logits: Tensor,
+    legal: Tensor,
+    correct: Tensor,
+    target: Tensor,
+    *,
+    slices: Mapping[str, Tensor] | None = None,
+    cross_entropy_rows: Tensor | None = None,
+) -> tuple[tuple[str, ...], Tensor]:
+    """Return detached group totals on the prediction device for epoch aggregation."""
     masked = mask_logits(logits, legal)
     if (
         correct.shape != legal.shape
@@ -115,10 +142,5 @@ def policy_metrics(
             raise ValueError(f"Invalid decision slice: {name}")
         groups[name] = mask.to(device=logits.device)
     stacked = torch.stack(list(groups.values()))
-    sums = values.unsqueeze(0).masked_fill(~stacked[:, :, None], 0).sum(1)
-    rows = torch.cat((stacked.sum(1, keepdim=True), sums), dim=1).tolist()
-    result = {}
-    for name, (count, informative_count, *totals) in zip(groups, rows, strict=True):
-        means = [total / count if count else None for total in totals]
-        result[name] = PolicyMetrics(int(count), int(informative_count), *means)
-    return result
+    sums = values.unsqueeze(0).masked_fill(~stacked[:, :, None], 0).sum(1, dtype=torch.float64)
+    return tuple(groups), torch.cat((stacked.sum(1, keepdim=True), sums), dim=1)

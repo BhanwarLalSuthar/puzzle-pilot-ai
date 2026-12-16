@@ -11,8 +11,8 @@
 | 3C | PyTorch loading, CUDA transfer verification, dataset quality, and non-neural baselines | Complete |
 | 4 | Spatial residual policy, action masking, diagnostic gradients, and untrained baselines | Complete |
 | 5A | Masked soft loss, AdamW, clipping, one-step APIs, fixed-batch diagnostic, and checkpoints | Complete, awaiting review |
-| 5B | Full supervised training | Pending |
-| 5C | Supervised model evaluation | Pending |
+| 5B | Full supervised training, validation rollouts, resumable checkpoints, and local report | Complete, awaiting review |
+| 5C | Independent supervised model evaluation on the reserved test split | Pending |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
 | 8 | Playwright automation on our local puzzle UI | Planned |

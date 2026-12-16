@@ -66,6 +66,7 @@ class RestoredCheckpoint:
     purpose: str
     model_seed: int
     seed: int
+    experiment_state: dict[str, Any] | None = None
 
 
 def save_checkpoint(
@@ -78,6 +79,7 @@ def save_checkpoint(
     dataset_fingerprint: str,
     purpose: str,
     replace_existing: bool = False,
+    experiment_state: dict[str, Any] | None = None,
 ) -> None:
     """Publish completed bytes atomically. Replacement requires a matching run."""
     if type(global_step) is not int or global_step < 0:
@@ -109,6 +111,7 @@ def save_checkpoint(
                     "model": model.state_dict(),
                     "optimizer": optimizer.state_dict(),
                     "rng": _rng_state(),
+                    "experiment_state": experiment_state,
                 },
                 stream,
             )
@@ -167,4 +170,5 @@ def load_checkpoint(
         saved["purpose"],
         model_config.seed,
         config.seed,
+        saved.get("experiment_state"),
     )

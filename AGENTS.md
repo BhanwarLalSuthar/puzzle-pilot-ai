@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 5A (supervised learning primitives and bounded diagnostics) is complete and awaiting owner review.** Phases 5B and 5C are pending. The v0.1 pilot is an immutable local evaluation artifact.
+**Phase 5B (full supervised training) is complete and awaiting owner review.** Phase 5C independent evaluation is pending. The v0.1 pilot is an immutable local evaluation artifact.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -23,6 +23,8 @@ Keep loader batches homogeneous in board size and move only the current batch to
 The policy takes only the observable feature tensor and returns one raw logit per cell in row-major order. Apply legal action masking separately and treat terminal rows as having no available action. Phase 4 measurements describe seeded, randomly initialized models and diagnostic gradients.
 
 Supervised updates use legal masked soft targets, FP32, AdamW, and gradient norm clipping. Check loss and gradients before updating. Report cross-entropy alongside target entropy and KL divergence. Keep fixed-batch diagnostics separate from evaluation on held-out puzzles and record the dataset fingerprint in checkpoints.
+
+The full experiment schedules and stops on sample-weighted validation KL. Track best observed KL and best greedy validation solve count independently, using lower KL to break solve ties. Resume from `last.pt` at the next deterministic sampler epoch. Keep the test split reserved for Phase 5C and use the recorded Phase 5B checkpoints when planning independent evaluation.
 
 ## Hardware and resource limits
 

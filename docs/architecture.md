@@ -262,3 +262,43 @@ The RTX A500 benchmark used real train batches, FP32, two warmups after the firs
 | 8×8 | 128 | 40.309 ms | 3,175 | 43.93 / 48.00 MiB |
 
 Weights and gradients each used 1,207,556 bytes. AdamW held 2,415,228 tensor bytes in total, of which 2,415,112 bytes were on CUDA. The measured first step includes cold costs. Its allocation figures are printed separately from steady-state peaks. Start Phase 5B with batch 32 to match the established loader, preserve more updates per pass through the small pilot, and leave headroom as training and validation reporting are added. The isolated throughput comparison does not measure learning at other batch sizes.
+
+## Full supervised experiment (Phase 5B)
+
+The `supervised_v1_seed42` run starts from the V1 policy initialized with seed 42. It uses the immutable v0.1 pilot with 400 train puzzles and 50 validation puzzles. The experiment checks the pinned semantic fingerprint and compares SHA-256 checksums for the requested split's shards and common metadata before loading. The test shards stay outside the experiment. All 20 pilot file hashes matched before and after the run.
+
+| Setting | Value |
+|---|---|
+| Model and device | PuzzlePilot-Net V1, 301,889 parameters, CUDA FP32 on RTX A500 Laptop GPU |
+| Seed and maximum epochs | 42, 50 |
+| Loader | Batch 32, 0 workers, pinning off, final batches retained |
+| AdamW | LR 0.001, weight decay 0.0001, betas (0.9, 0.999), epsilon 1e-8 |
+| Gradient clipping | Global L2 norm capped at 1.0 |
+| ReduceLROnPlateau | Minimum validation KL, factor 0.5, patience 3, absolute threshold 0.0001, minimum LR 0.00001 |
+| Early stopping | Minimum validation KL, patience 10, strict improvement greater than 0.0001, minimum 10 completed epochs |
+
+Each epoch visits all 4,800 training samples once in 150 same-size mini-batches. A mini-batch supplies one gradient and optimizer update. Training metrics use that update's pre-update predictions. Validation uses inference mode on all 600 states with fixed weights. Both paths aggregate detached sums by sample count. Validation also reports size, placement depth, mixed-choice, empty-board, no-singleton and no-forced-move groups. Empty metrics are stored as JSON null. Greedy rollouts batch active boards by size, encode observable engine state, and apply legal masked argmax from each empty board to termination.
+
+Python, NumPy, PyTorch CPU and CUDA, and the sampler are seeded. The sampler derives order from the run seed and epoch. Deterministic PyTorch algorithms and cuDNN are enabled, cuDNN autotuning and TF32 are disabled, and cuBLAS uses a workspace configuration compatible with deterministic execution. Exact replay was verified on small CPU and CUDA fixtures in this environment. Cross-device or cross-version bitwise agreement is outside that verification. Run configuration, environment, exact command, Git revision and dirty paths are recorded with the artifacts.
+
+Epoch 0 establishes the initial checkpoint, the early-stopping reference, and eligibility for both best checkpoints. ReduceLROnPlateau receives one sample-weighted validation KL per trained epoch and sets the following epoch's LR. With patience 3, a fourth consecutive bad scheduler epoch triggers a reduction. Early stopping tracks the observed minimum and the last meaningful improvement separately. Both best checkpoints consider the actual observed values. The best-solve checkpoint uses lower validation KL to break equal solve counts.
+
+`last.pt` commits an epoch atomically after all validation work succeeds. It stores the optimizer, scheduler, early-stopping state, RNG, epoch, sampler epoch, update count, selection results and history alongside the model and data provenance. CSV, JSONL and summary views regenerate from that checkpoint on resume. If publication of a best checkpoint was interrupted after the epoch commit, the restored model can republish it. Nonfinite loss, logits or gradients abort training before an invalid optimizer update while preserving the preceding completed checkpoint. The resume fixture compared all model weights exactly, preserved LR and patience, and reproduced online and validation metrics with identical epoch ordering on CPU and CUDA.
+
+### Measurements
+
+The experiment stopped at epoch 12 with 1,800 updates after ten epochs without meaningful KL improvement from epoch 2. Training epochs took 17.45 seconds in total, approximately 3,301 states/s over 57,600 state visits. The training invocation after profiling took 21.23 seconds including validation, rollouts, checkpointing and logging. Peak PyTorch memory was 13.66 MiB allocated and 38 MiB reserved. LR was 0.001 for epochs 1–6, 0.0005 for epochs 7–10, and 0.00025 for epochs 11–12.
+
+| Checkpoint | Epoch | Validation CE | Target entropy | Validation KL | Top-1 | Top-3 | Correct mass | Solved |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Initial | 0 | 2.841178 | 1.085259 | 1.755919 | 53.33% | 83.50% | 53.28% | 1/50 |
+| Best KL and best solve | 2 | 1.359284 | 1.085259 | 0.274026 | 98.17% | 100% | 88.98% | 37/50 |
+| Last | 12 | 1.705105 | 1.085259 | 0.619846 | 99.17% | 100% | 95.82% | 37/50 |
+
+All four checkpoint files reproduced the logged validation metrics and rollout summaries after independent CUDA reloads. Epoch 2 solved 10, 7, 8, 7 and 5 puzzles of the ten per size from 4×4 through 8×8. The 74% overall solve rate was 5.28 percentage points above the earlier 68.72% forced-move-first reference, which aggregates randomized trials. Epoch 2 top-1 was 97.57% on mixed choices (453 states), 96.00% on empty boards (50), 97.01% without a singleton move (234) and 82.61% without a forced move (23).
+
+Online training KL reached 0.000610 while validation KL rose after epoch 2. This supports overfitting to the soft-target distribution on the pilot even as validation top-1 improved. Correct mass and KL capture different properties of a distribution since KL also penalizes the model for underweighting individual valid actions. Generalization here is to new puzzles within the same generator and size range. The 50 validation puzzles, especially the ten per size, and the pilot's bias toward singleton regions constrain the comparison.
+
+### CUDA profiling
+
+On isolated models using batch 32, 12 measured repeats per path gave median immediate versus deferred reporting times of 9.47 versus 6.72 ms at 4×4 and 8.41 versus 7.45 ms at 8×8. The deferred path retains the pre-clipping norm and aggregates metrics on-device, avoiding the per-batch metric transfer and unused post-clipping norm. In separately synchronized 8×8 stage timings, backward took 3.32 ms, forward 1.52 ms, metrics 1.00 ms, and AdamW 0.81 ms. Loss took 0.36 ms, gradient norm 0.45 ms, and clipping 0.15 ms. The two essential finiteness reads took 0.21 and 0.13 ms after fencing the previous stage. Those fences affect timing and drain the queue ahead of each host read, so stage medians describe isolated costs. CUDA profiling preceded reseeding and fresh initialization for the recorded training run.

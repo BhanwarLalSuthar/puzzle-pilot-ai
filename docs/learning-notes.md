@@ -63,3 +63,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Correct probability mass and greedy accuracy can improve while cross-entropy rises. Look at how probability is distributed among all of the correct actions before interpreting the loss.
 - AdamW maintains moment estimates for each parameter. Loading only model weights would discard this history. The checkpoint continuation compares both predictions and the next update.
 - Memorizing 32 fixed states verifies supervision and update plumbing. Generalization needs held-out puzzles and full-puzzle rollouts.
+
+## Phase 5B
+
+- A mini-batch contributes one optimizer update. An epoch advances through all 4,800 training states in 150 mini-batches. When the final batch for a board size is smaller, averaging per-sample totals preserves its actual weight in the metrics.
+- A plateau scheduler gives AdamW a smaller step size when validation KL stalls. Early stopping gives the run a finite budget for finding a new meaningful improvement. The actual minimum KL can still qualify for a checkpoint when the drop is smaller than either patience threshold.
+- On this pilot, validation top-1 rose from 98.17% at epoch 2 to 99.17% at epoch 12 while validation KL rose from 0.274026 to 0.619846. Training KL dropped from 0.236983 to 0.000610. The model fit the training targets more closely while its validation probabilities moved farther from the soft targets.
+- A solve starts on an empty board and depends on every greedy placement. A model with 98.17% action accuracy on sampled validation states solved 37 of 50 full puzzles. Validation contains just ten puzzles per size and 23 states without a forced move, so a few outcomes move those estimates substantially.
