@@ -41,3 +41,24 @@ def corrected_board(original_layout: list[list[int]]) -> PuzzleBoard:
 def verified_solution(corrected_board: PuzzleBoard) -> VerifiedSolution:
     """The known placements, in the expert's replay order."""
     return VerifiedSolution(corrected_board, (1, 7, 8, 14))
+
+
+@pytest.fixture
+def training_batch() -> dict:
+    """Small board-shaped observations with different legal supports."""
+    import torch
+
+    rng = torch.Generator().manual_seed(19)
+    features = torch.rand((2, 10, 4, 4), generator=rng)
+    legal = torch.zeros(2, 16, dtype=torch.bool)
+    legal[:, :4] = True
+    legal[1, 3] = False
+    target = torch.zeros(2, 16)
+    target[0, :2] = 0.5
+    target[1, 2] = 1
+    return {
+        "features": features,
+        "legal_action_mask": legal,
+        "correct_action_mask": target > 0,
+        "target_distribution": target,
+    }

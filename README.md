@@ -151,6 +151,16 @@ The exploratory scripts score actions on train and validation and run whole-puzz
 
 The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw logits while preserving the board grid. It uses a 64-channel stem, four residual blocks with GroupNorm and ReLU, and a 1×1 policy head. The default seed is 42 and the model has **301,889 trainable parameters**. Use the separate masking functions to constrain action selection to the engine's legal moves. The demo verifies gradient flow with randomly initialized weights. Model training has yet to begin. See [the Phase 4 architecture and measurements](docs/architecture.md#puzzlepilot-net-v1-phase-4).
 
+## Run supervised diagnostics
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_training_step.py
+.\.venv\Scripts\python.exe scripts/overfit_tiny_batch.py
+.\.venv\Scripts\python.exe scripts/benchmark_training_step.py
+```
+
+Phase 5A adds FP32 supervised updates with legal masked cross-entropy, AdamW and gradient norm clipping. The demo makes one measured update and verifies that a temporary checkpoint reproduces a subsequent step. The fixed-batch diagnostic uses 32 distinct training states from 6×6 boards and saves sample IDs and measurements under `experiments/phase5a/`. The benchmark measures isolated full updates including transfer from the host. See [the mathematics, checkpoint format and measurements](docs/architecture.md#supervised-learning-primitives-phase-5a).
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -162,8 +172,10 @@ The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw lo
 | 3A | State encoding and in-memory policy samples | Complete |
 | 3B | Dataset construction, group splits, serialization, and integrity | Complete |
 | 3C | PyTorch loading, CUDA transfer, data quality, and observable baselines | Complete |
-| 4 | PuzzlePilot-Net V1 architecture and untrained evaluation | Complete, awaiting review |
-| 5 | Supervised learning | Pending |
+| 4 | PuzzlePilot-Net V1 architecture and untrained evaluation | Complete |
+| 5A | Supervised loss, metrics, AdamW, single steps, and diagnostic learning | Complete, awaiting review |
+| 5B | Full supervised training | Pending |
+| 5C | Supervised model evaluation | Pending |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
@@ -173,4 +185,4 @@ The float32 policy maps `(B, 10, N, N)` observable features to `(B, N*N)` raw lo
 
 ## Current progress
 
-The untrained greedy policy averaged 58.11% one-step correctness and 1.33% full-puzzle solves on validation across seeds 42, 43, and 44. The existing forced-move-first rule achieved 97.16% and 68.72% on the same split. The pilot's singleton concentration and small puzzle count limit both comparisons. See [the roadmap](docs/roadmap.md) for planned work.
+The fixed 32-state diagnostic achieved 100% top-1 action correctness, 99.9896% correct probability mass, and KL 0.00012460 after 500 updates. These are memorization results on the states used for the updates. Full supervised training and evaluation remain pending.

@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 4 (PuzzlePilot-Net V1 architecture) is complete and awaiting owner review.** Phase 5 and model training are pending. The v0.1 pilot is an immutable local evaluation artifact.
+**Phase 5A (supervised learning primitives and bounded diagnostics) is complete and awaiting owner review.** Phases 5B and 5C are pending. The v0.1 pilot is an immutable local evaluation artifact.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -22,6 +22,8 @@ Keep loader batches homogeneous in board size and move only the current batch to
 
 The policy takes only the observable feature tensor and returns one raw logit per cell in row-major order. Apply legal action masking separately and treat terminal rows as having no available action. Phase 4 measurements describe seeded, randomly initialized models and diagnostic gradients.
 
+Supervised updates use legal masked soft targets, FP32, AdamW, and gradient norm clipping. Check loss and gradients before updating. Report cross-entropy alongside target entropy and KL divergence. Keep fixed-batch diagnostics separate from evaluation on held-out puzzles and record the dataset fingerprint in checkpoints.
+
 ## Hardware and resource limits
 
 - Windows with Python 3.14 and Node.js 22.
@@ -36,7 +38,7 @@ The policy takes only the observable feature tensor and returns one raw logit pe
 2. Expert solver (2A) and puzzle generator (2B).
 3. State encoding and sampling (3A), followed by dataset work (3B and 3C).
 4. Custom neural network architecture.
-5. Supervised learning.
+5. Supervised learning primitives (5A), followed by full training (5B) and evaluation (5C).
 6. Fine-tuning and curriculum learning.
 7. Reinforcement learning.
 8. Playwright browser automation against only our own local puzzle environment.

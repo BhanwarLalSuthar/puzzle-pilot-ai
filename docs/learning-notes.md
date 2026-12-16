@@ -56,3 +56,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - A residual block learns a correction to its input. GroupNorm normalizes within an example, which is useful for the same model on both full batches and single boards.
 - Logits are raw scores. Legal masking and softmax turn them into probabilities on the permitted actions. A terminal board has no such distribution, so its probability row is zero and its action is the no-move sentinel.
 - Backward computes gradients of a scalar with respect to parameters. The diagnostic checks connectivity while keeping the random weights intact. One-step action accuracy on existing partial states can be much higher than the rate of completing a puzzle from scratch.
+
+## Phase 5A
+
+- Soft targets reward assigning probability to every valid next action. If there are several correct moves, even a matching prediction has positive cross-entropy. KL measures the gap above that target entropy.
+- Correct probability mass and greedy accuracy can improve while cross-entropy rises. Look at how probability is distributed among all of the correct actions before interpreting the loss.
+- AdamW maintains moment estimates for each parameter. Loading only model weights would discard this history. The checkpoint continuation compares both predictions and the next update.
+- Memorizing 32 fixed states verifies supervision and update plumbing. Generalization needs held-out puzzles and full-puzzle rollouts.

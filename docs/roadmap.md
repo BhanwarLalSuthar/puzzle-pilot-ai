@@ -9,8 +9,10 @@
 | 3A | Versioned NumPy features, verified policy targets, trajectory and subset sampling, and validation | Complete |
 | 3B | Reproducible dataset builds, puzzle splits, NPZ serialization, integrity checks, and verified v0.1 pilot | Complete |
 | 3C | PyTorch loading, CUDA transfer verification, dataset quality, and non-neural baselines | Complete |
-| 4 | Spatial residual policy, action masking, diagnostic gradients, and untrained baselines | Complete, awaiting review |
-| 5 | Supervised training and evaluation | Pending |
+| 4 | Spatial residual policy, action masking, diagnostic gradients, and untrained baselines | Complete |
+| 5A | Masked soft loss, AdamW, clipping, one-step APIs, fixed-batch diagnostic, and checkpoints | Complete, awaiting review |
+| 5B | Full supervised training | Pending |
+| 5C | Supervised model evaluation | Pending |
 | 6 | Fine-tuning and curriculum learning | Planned |
 | 7 | Reinforcement learning | Planned |
 | 8 | Playwright automation on our local puzzle UI | Planned |

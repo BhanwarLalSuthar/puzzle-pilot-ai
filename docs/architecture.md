@@ -230,4 +230,35 @@ Each initialization seed scored the same 600 validation states and ran one deter
 | 43 | 58.33% | 44.81% | 18.00% | 72.65% | 21.74% | 2.00% |
 | 44 | 62.67% | 50.55% | 14.00% | 78.21% | 34.78% | 0.00% |
 
-The mean and sample SD over initializations were 58.11% and 4.67 percentage points for overall actions, and 1.33% and 1.15 points for solves. A size-stratified bootstrap resampled whole puzzles with their states and seed outcomes intact. Its 95% intervals were 55.78–60.50% and 0.00–3.33%, respectively. The no-forced slice contains only 23 states. Model training is pending in Phase 5.
+The mean and sample SD over initializations were 58.11% and 4.67 percentage points for overall actions, and 1.33% and 1.15 points for solves. A size-stratified bootstrap resampled whole puzzles with their states and seed outcomes intact. Its 95% intervals were 55.78–60.50% and 0.00–3.33%, respectively. The no-forced slice contains only 23 states.
+
+## Supervised learning primitives (Phase 5A)
+
+Supervised learning compares the policy's predictions with the solver's labels. For a board with several correct actions, the soft target `y` distributes unit mass uniformly over the correct choices. Given raw scores `z`, masked log-softmax computes `log p_i = z_i − logsumexp(z_legal)` for each legal action. Cross-entropy is `−∑ y_i log p_i`. Zero target entries are removed from the multiplication, which keeps an illegal log-probability of negative infinity from producing a NaN. Illegal logits receive zero gradient. Each legal logit receives `p_i − y_i` before the mean-reduction factor of `1/B`.
+
+Target entropy `H(y) = −∑ y_i log y_i` is the cross-entropy attained when predictions match targets. A uniform target over K correct actions has entropy `ln(K)`. The remaining discrepancy is `KL(y || p) = CE − H(y)`. The diagnostics keep this signed difference intact so small negative roundoff stays visible. Probability mass on correct actions and top-1 accuracy track whether the model chooses from the right set. Low KL also requires allocating that mass according to the soft target within the correct set.
+
+Backpropagation applies the chain rule to compute parameter gradients. AdamW takes a gradient descent step using estimates of first and second gradient moments. Its decoupled weight decay shrinks convolution kernels independently from that gradient update. The factory groups all ten convolution kernels under decay and excludes the head bias and 18 GroupNorm affine tensors. Gradient clipping scales the combined gradient vector to at most the configured L2 norm of 1.0. The training step clears old gradients, rejects nonfinite loss and gradients before the optimizer runs, and reports prediction metrics from the forward pass used for the update.
+
+Strict loss validation checks target support, normalization, finiteness, and nonterminal rows. Diagnostics on the verified shard data can skip the synchronous target checks. The update path still guards loss, raw logits, and gradient norm. The benchmark also skips descriptive metric reductions and the post-clipping norm. Evaluation uses inference mode and leaves weights and optimizer state intact. Metrics can be merged by sample count and reported on mixed choices, empty boards, and states without singleton or forced moves. Empty slices have undefined means.
+
+A checkpoint saves model and optimizer state, configuration, global step, seed, dataset fingerprint, feature schema, and Python, NumPy and PyTorch RNG state. Loading uses `weights_only=True`. AdamW restores moment tensors to the parameter device and keeps its non-capturable scalar step counters on CPU. RNG restoration is opt-in because exact continuation can depend on the available CUDA devices. The caller owns data order and sampler progress. Writes are staged beside the target and published atomically via a no-clobber hard link on the same filesystem. Explicit replacement is limited to matching checkpoint metadata and uses atomic replacement. The temporary CUDA round trip matched predictions and optimizer state after three updates. The maximum parameter difference after the same next update was zero.
+
+### Diagnostic learning
+
+On the first real CUDA batch, cross-entropy went from 2.89509249 to 2.96432543, while top-1 correctness went from 62.50% to 81.25% and correct mass went from 57.76% to 75.49%. The gradient norm dropped from 12.254225 to 1.000000 after clipping. All 29 tensors changed, with an update L2 norm of 0.54865465. Step size and the distribution within the correct set affect cross-entropy even when greedy choices improve.
+
+The fixed-batch run used seed 42 and 32 distinct mixed-choice 6×6 train states across depths 0–4. Target entropy stayed at 1.33989704. All diagnostic thresholds were first met at the reported step 25. The run finished all 500 updates in 25.613 measured update seconds with CE 1.34002173, KL 0.00012460, top-1 100%, and correct mass 99.9896%. Intermediate measurements and exact state IDs are saved in the Git-ignored experiment JSON. The result measures memorization on one batch. Generalization requires evaluation on puzzles outside the update data.
+
+### Full training-step memory
+
+The RTX A500 benchmark used real train batches, FP32, two warmups after the first update, and eight timed repeats. It includes host-to-device transfer, forward, masked loss, backward, clipping, and AdamW. Collation and reporting are outside the timing. CUDA peaks are PyTorch allocator measurements.
+
+| Board | Batch | Steady median | Samples/s | Peak allocated / reserved |
+|---|---:|---:|---:|---:|
+| 4×4 | 32 | 45.729 ms | 700 | 6.28 / 8.00 MiB |
+| 6×6 | 32 | 40.549 ms | 789 | 9.28 / 12.00 MiB |
+| 8×8 | 32 | 45.416 ms | 705 | 13.59 / 16.00 MiB |
+| 8×8 | 128 | 40.309 ms | 3,175 | 43.93 / 48.00 MiB |
+
+Weights and gradients each used 1,207,556 bytes. AdamW held 2,415,228 tensor bytes in total, of which 2,415,112 bytes were on CUDA. The measured first step includes cold costs. Its allocation figures are printed separately from steady-state peaks. Start Phase 5B with batch 32 to match the established loader, preserve more updates per pass through the small pilot, and leave headroom as training and validation reporting are added. The isolated throughput comparison does not measure learning at other batch sizes.
