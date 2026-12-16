@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 5B (full supervised training) is complete and awaiting owner review.** Phase 5C independent evaluation is pending. The v0.1 pilot is an immutable local evaluation artifact.
+**Phase 5C (independent held-out evaluation and puzzle replay) is complete and awaiting owner review.** Phase 6 is pending. The v0.1 pilot is an immutable local evaluation artifact.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -24,7 +24,9 @@ The policy takes only the observable feature tensor and returns one raw logit pe
 
 Supervised updates use legal masked soft targets, FP32, AdamW, and gradient norm clipping. Check loss and gradients before updating. Report cross-entropy alongside target entropy and KL divergence. Keep fixed-batch diagnostics separate from evaluation on held-out puzzles and record the dataset fingerprint in checkpoints.
 
-The full experiment schedules and stops on sample-weighted validation KL. Track best observed KL and best greedy validation solve count independently, using lower KL to break solve ties. Resume from `last.pt` at the next deterministic sampler epoch. Keep the test split reserved for Phase 5C and use the recorded Phase 5B checkpoints when planning independent evaluation.
+The full experiment schedules and stops on sample-weighted validation KL. Track best observed KL and best greedy validation solve count independently, using lower KL to break solve ties. Resume from `last.pt` at the next deterministic sampler epoch.
+
+Phase 5C used the v0.1 test labels once for independent evaluation of the frozen epoch-2 checkpoint. Keep those results as a historical benchmark. Use training and validation for future development, and reserve a new untouched benchmark for the next final evaluation. Pair results by puzzle and keep solution references outside policy inputs and recorded action selection.
 
 ## Hardware and resource limits
 

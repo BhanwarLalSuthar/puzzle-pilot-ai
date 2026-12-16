@@ -173,7 +173,19 @@ From the repository root, use the existing CUDA-enabled virtual environment and 
 
 Open `experiments/supervised_v1_seed42/training_report.html` directly in a browser. The run directory also has the exact settings, environment and revision, per-epoch CSV and JSONL logs, CUDA profile, and separate initial, best-KL, best-solve, and last checkpoints. A fresh invocation uses a timestamped directory if the default exists. Pass the printed directory to the evaluation and report commands.
 
-Resume an interrupted run from its last completed epoch with `.\.venv\Scripts\python.exe scripts/train_supervised.py --resume experiments/supervised_v1_seed42`. Resumption restores AdamW, scheduler and patience state, RNG, and sampler epoch. The v0.1 test split is reserved for Phase 5C. [Experiment design, settings, and results](docs/architecture.md#full-supervised-experiment-phase-5b)
+Resume an interrupted run from its last completed epoch with `.\.venv\Scripts\python.exe scripts/train_supervised.py --resume experiments/supervised_v1_seed42`. Resumption restores AdamW, scheduler and patience state, RNG, and sampler epoch. [Experiment design, settings, and results](docs/architecture.md#full-supervised-experiment-phase-5b)
+
+## Review the held-out evaluation
+
+Phase 5C froze `best_kl.pt` at epoch 2 and confirmed its Phase 5B validation metrics before evaluating the v0.1 test split. It reached **98.50%** top-1 on 600 states and **36/50** greedy solves. The matched forced-move-first baseline solved **70.46%** of puzzle-weighted trials. The model’s paired advantage was **1.54 percentage points**, with a **95% interval of −12.06 to +15.02 points**. [Evaluation protocol and findings](docs/architecture.md#independent-held-out-evaluation-phase-5c)
+
+Open `experiments/phase5c_heldout_seed42/evaluation_report.html` directly from disk. Use the outcome and board-size filters to find a puzzle, then step through or play the recorded trajectory. The toggles show probabilities, legal cells, the first incorrect placement, and the hidden reference solution. Regenerate the report from saved artifacts with the following command.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/generate_evaluation_report.py
+```
+
+`scripts/evaluate_held_out.py --validate-only` checks the pipeline on validation. The completed test evaluation remains a historical benchmark. Its labels have been used, so future model development should use train and validation and reserve a new untouched benchmark for final evaluation.
 
 ## Roadmap
 
@@ -189,8 +201,8 @@ Resume an interrupted run from its last completed epoch with `.\.venv\Scripts\py
 | 4 | PuzzlePilot-Net V1 architecture and untrained evaluation | Complete |
 | 5A | Supervised loss, metrics, AdamW, single steps, and diagnostic learning | Complete, awaiting review |
 | 5B | Full supervised training | Complete, awaiting review |
-| 5C | Supervised model evaluation | Pending |
-| 6 | Fine-tuning and curriculum learning | Planned |
+| 5C | Independent evaluation, paired uncertainty, failure analysis, and replay | Complete, awaiting review |
+| 6 | Fine-tuning and curriculum learning | Pending |
 | 7 | Reinforcement learning | Planned |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
@@ -199,4 +211,4 @@ Resume an interrupted run from its last completed epoch with `.\.venv\Scripts\py
 
 ## Current progress
 
-The seed-42 CUDA run completed 12 epochs and 1,800 optimizer updates. Epoch 2 recorded the lowest validation KL (0.274026), 98.17% top-1 on 600 validation states, and 37/50 complete greedy solves. Initialization scored 53.33% top-1 and solved 1/50. The final model reached 99.17% top-1 and 37/50 solves while validation KL rose to 0.619846. Independent test evaluation remains pending in Phase 5C.
+The seed-42 CUDA run completed 12 epochs and 1,800 optimizer updates. Epoch 2 recorded the lowest validation KL (0.274026), 98.17% top-1 on 600 validation states, and 37/50 complete greedy solves. The Phase 5C report records the frozen checkpoint’s independent test results and all 50 recorded replays.

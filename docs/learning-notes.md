@@ -70,3 +70,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - A plateau scheduler gives AdamW a smaller step size when validation KL stalls. Early stopping gives the run a finite budget for finding a new meaningful improvement. The actual minimum KL can still qualify for a checkpoint when the drop is smaller than either patience threshold.
 - On this pilot, validation top-1 rose from 98.17% at epoch 2 to 99.17% at epoch 12 while validation KL rose from 0.274026 to 0.619846. Training KL dropped from 0.236983 to 0.000610. The model fit the training targets more closely while its validation probabilities moved farther from the soft targets.
 - A solve starts on an empty board and depends on every greedy placement. A model with 98.17% action accuracy on sampled validation states solved 37 of 50 full puzzles. Validation contains just ten puzzles per size and 23 states without a forced move, so a few outcomes move those estimates substantially.
+
+## Phase 5C
+
+- Choose the checkpoint, comparison, and evaluation settings before opening test results. The v0.1 test labels have been used for the epoch-2 result. Use development splits for future iterations and a new untouched benchmark for the next final evaluation.
+- The same puzzle contributes related states and, for randomized baselines, repeated outcomes. Resample puzzles within board size and keep the policies paired on each draw. The observed 1.54-point solve-rate difference versus forced-move-first had a paired 95% interval from −12.06 to +15.02 points.
+- Test top-1 was 98.50% on sampled solution-consistent states and 94.62% on autonomous decisions through the first mistake. The autonomous sample follows the policy’s own choices. All 50 first moves were correct, and 14 puzzles still reached a dead end.
+- Trace analysis can locate the first placement outside the verified solution and rank the alternatives using the recorded logits. An available forced move was ignored in 12 of 14 failures. That is an observable pattern in the pilot and a candidate for further study on development data.
