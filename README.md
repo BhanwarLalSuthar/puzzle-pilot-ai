@@ -204,6 +204,20 @@ Open `experiments/phase6a/dataset_quality_report.html` locally. Its training exp
 
 The verified v1.0 build contains **5,000 puzzles and 79,456 states**, including 67,456 distinct training states and 6,000 states each for validation and reserved test. The frozen policy required **4,983 interventions across 27,200 decisions**. The verifier checked all splits for structural and expert consistency. The reserved benchmark remains unused for predictive evaluation.
 
+## Run the controlled fine-tuning comparison
+
+The two arms load epoch-2 V1 weights into independent models with fresh AdamW state. V2-A sees every row with stratified provenance. V2-B sees all distinct training rows. Both run for 4,500 full-network updates at a constant learning rate and share the same shuffled board-size sequence. Validation runs every 500 updates. A repeat invocation resumes an interrupted arm from its last completed validation checkpoint.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_fine_tuning.py
+.\.venv\Scripts\python.exe scripts/compare_fine_tuning.py
+.\.venv\Scripts\python.exe scripts/generate_fine_tuning_report.py
+```
+
+Open `experiments/phase6b/fine_tuning_comparison.html` directly from disk for the paired results, training curves, and side-by-side validation replays. Use `scripts/run_fine_tuning.py --arm a` or `--arm b` to run or resume a specific arm. The comparison uses v1.0 validation for its primary result and v0.1 validation for a legacy regression check. The new reserved benchmark remains set aside for independent final evaluation.
+
+At 4,500 updates, V2-A solved **350/500** and V2-B solved **352/500**, compared with **201/500** for frozen V1. The paired V2-B minus V2-A difference was **+0.40 points** with a **95% interval of −3.40 to +4.20 points**. Both fine-tuned models improved on this validation set. The run did not establish an incremental solve-rate advantage from adding the policy-only states. [Protocol and measured results](docs/architecture.md#controlled-full-network-fine-tuning-phase-6b)
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -220,7 +234,8 @@ The verified v1.0 build contains **5,000 puzzles and 79,456 states**, including 
 | 5B | Full supervised training | Complete, awaiting review |
 | 5C | Independent evaluation, paired uncertainty, failure analysis, and replay | Complete, awaiting review |
 | 6A | Generation benchmark, verified development dataset, expert-corrected collection, and reserved benchmark | Complete, awaiting review |
-| 6B | Fine-tuning and curriculum experiments | Pending |
+| 6B | Controlled full-network fine-tuning and paired comparison | Complete, awaiting review |
+| 6C | Follow-up fine-tuning and curriculum experiments | Pending |
 | 7 | Reinforcement learning | Planned |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |

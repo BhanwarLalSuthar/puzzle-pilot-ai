@@ -14,7 +14,8 @@
 | 5B | Full supervised training, validation rollouts, resumable checkpoints, and local report | Complete, awaiting review |
 | 5C | Frozen held-out evaluation, matched baselines, paired uncertainty, failure analysis, and replay | Complete, awaiting review |
 | 6A | Generation benchmark, independent split inventory, expert-corrected states, and quality report | Complete, awaiting review |
-| 6B | Fine-tuning and curriculum experiments | Pending |
+| 6B | Matched full-network fine-tuning, paired validation, and legacy regression | Complete, awaiting review |
+| 6C | Follow-up fine-tuning and curriculum experiments | Pending |
 | 7 | Reinforcement learning | Planned |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |

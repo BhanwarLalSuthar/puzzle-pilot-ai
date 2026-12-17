@@ -83,3 +83,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Changing the generator changes which shortcuts are available. At size 8, mean singleton regions fell from 4.08 in the pilot development data to 3.02 in v1.0. Most new puzzles are larger, so within-size comparisons help distinguish generator changes from size composition.
 - Expert correction lets a fixed policy contribute states along its own decision path while keeping a valid placement-only target at each step. An expert action replaces an incorrect proposal before the board changes. One state can appear in both the stratified and policy traces and retain both sources.
 - Intervention rates describe this particular frozen policy and the states it visited with expert assistance. The rate reached 29.25% with three queens placed. Use the new validation subsets to measure what a fine-tuned policy learns, and keep the reserved benchmark for a final comparison.
+
+## Phase 6B
+
+- A weight-only start transfers the learned policy while giving each run its own AdamW statistics. In full-network fine-tuning, all parameter groups can adapt to the new data from the first update.
+- Matching update counts, batch sizes, and board-size order controls training exposure at the presentation level. The larger combined pool still supplies more distinct states and changes which examples repeat. The stratified arm includes intervention states shared with ordinary sampling.
+- V2-B solved two more validation puzzles than V2-A at the matched budget. The paired interval spanned −3.40 to +4.20 percentage points. More training seeds are needed to measure how stable this difference is.
+- A legacy regression check can detect forgetting after fine-tuning on a shifted distribution. Both models improved the overall v0.1 validation solve count, while V2-B's 8×8 action accuracy fell by 2.50 points. Inspect size-specific results alongside aggregate scores.

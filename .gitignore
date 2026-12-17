@@ -47,3 +47,5 @@ Desktop.ini
 *~
 .idea/
 .vscode/
+!.vscode/
+!.vscode/settings.json

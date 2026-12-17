@@ -397,3 +397,53 @@ Mean singleton counts for sizes 6, 7 and 8 fell from 3.04, 3.14 and 4.08 to 1.63
 | At least 55 search nodes | 47 | 564 |
 
 The reserved split contains 500 independently seeded puzzles. Its structural and expert checks are complete. Predictive evaluation remains reserved for a later phase.
+
+## Controlled full-network fine-tuning (Phase 6B)
+
+The protocol pins the v0.1 epoch-2 V1 checkpoint at step 300 and the verified v1.0 dataset. Each arm creates an independent 301,889-parameter instance and copies the original tensor values. AdamW starts with empty state and all network parameters are trainable. Transfer learning starts from the learned weights. Starting the optimizer afresh makes the two arms use comparable moment estimates from their own training streams.
+
+V2-A samples rows with stratified provenance, including rows shared with expert-corrected collection. V2-B samples the full deduplicated training inventory. Both train with the original masked soft-target loss, FP32, batch 32, seed 42, AdamW LR 0.0001, weight decay 0.0001, and gradient clipping at L2 norm 1.0. There is no scheduler or performance-based stopping. Sample presentations and board-size counts are matched. The number of eligible unique states and visits to intervention states can differ.
+
+The common board-size schedule has 225, 450, 900, 1,350, and 1,575 updates at sizes 4–8. It is shuffled once from a dedicated seed stream. Seeded per-arm, per-size permutations consume one cycle without replacement. At a cycle boundary the batch keeps the previous tail, and colliding new-cycle indices are deferred within the new permutation. The serialized cursor and plan fingerprint recover the exact batch stream. The optimizer, global step, history, sampling position, and RNG states are saved atomically in `last.pt`. This commits each 500-update window after validation.
+
+The frozen V1 baseline and four observable heuristics run on the same 500 v1.0 validation puzzles. Each randomized heuristic uses 20 seeded episodes per puzzle with equal puzzle weighting. Neural validation uses all 6,000 sampled states and one greedy episode per puzzle at step 0 and every 500 updates. The engine supplies legal moves, and only the observation is passed to the model. A reference solution is joined afterward to locate the first non-solution placement. Board-level challenge groups report solves, and state-level groups report action accuracy and target-support probability mass.
+
+The primary comparison pairs the final 4,500-update checkpoints by canonical validation puzzle. A separate best-solve checkpoint uses lower KL to break solve ties, and a best-KL checkpoint uses the observed minimum KL. The comparison reloads all checkpoint roles, verifies recorded outcomes, and forms 10,000 size-stratified paired puzzle bootstrap resamples. The interval describes variation across validation puzzles from one training seed. It does not measure variability across training runs. The legacy check uses the 50 v0.1 validation puzzles and 600 states to detect changes after adaptation. Selection uses v1.0 validation only.
+
+Parameter adaptation is summarized as the L2 norm of each group before and after training and the L2 norm of the difference relative to its initial norm. The groups are the input stem, the four residual blocks, and the policy head. The final AdamW counters verify that all parameter tensors participated throughout training. Relative norm changes quantify how far the weights moved and do not establish feature importance.
+
+### Measured comparison
+
+The matched shared board-size schedule SHA-256 is `080687bf48632c4e9605e39513ecad6c73ae61d34cc1cd39304dcdc3e689eb17`. Each arm completed 4,500 optimizer updates and 144,000 presentations across all 4,000 training puzzles. V2-A covered 48,000 unique rows and repeated 96,000 presentations. V2-B covered 67,456 unique rows and repeated 76,544 presentations. V2-A presented 813 distinct intervention states a total of 2,439 times. V2-B presented 4,983 distinct intervention states a total of 10,432 times. These counts reflect the natural cycling sampler.
+
+| Model on v1.0 validation | Update | Solved | Top-1 | Top-3 | KL | Correct mass |
+|---|---:|---:|---:|---:|---:|---:|
+| Frozen V1 | 0 | 201/500 | 95.80% | 99.53% | 0.496734 | 82.36% |
+| V2-A final, best solve and best KL | 4,500 | 350/500 | 98.37% | 99.95% | 0.202394 | 91.32% |
+| V2-B final and best KL | 4,500 | 352/500 | 97.90% | 99.92% | 0.198825 | 90.88% |
+| V2-B best solve | 4,000 | 355/500 | 97.70% | 99.87% | 0.205284 | 90.25% |
+
+The primary final-budget difference was +0.40 points for V2-B, with a 95% interval of −3.40 to +4.20 points and 49 wins, 47 losses, and 404 ties. V2-A improved over frozen V1 by +29.80 points (95% interval +24.60 to +35.00), and V2-B by +30.20 points (+25.20 to +35.40). The matched comparison on 7×7 and 8×8 puzzles gave V2-B +1.33 points (−4.33 to +7.00). The secondary best-solve comparison gave V2-B +1.00 point (−2.80 to +4.80). The incremental solve-rate benefit of combined data remains uncertain.
+
+| Size | Frozen V1 solves | V2-A final | V2-B final |
+|---|---:|---:|---:|
+| 4×4 | 34/40 | 39/40 | 37/40 |
+| 5×5 | 26/60 | 52/60 | 55/60 |
+| 6×6 | 44/100 | 78/100 | 75/100 |
+| 7×7 | 53/150 | 94/150 | 100/150 |
+| 8×8 | 44/150 | 87/150 | 85/150 |
+
+On 148 no-forced-move states, action accuracy was 66.22%, 87.84%, and 83.78% for V1, A, and B. Their no-singleton action accuracies were 91.74%, 97.81%, and 97.58% across 1,780 states. On the 47 high-search-cost puzzles they solved 14, 14, and 19, respectively. The report preserves denominators, support mass, and puzzle paths for the other groups. Forced-move-first solved 59.76% of its v1.0 validation trials.
+
+Legacy v0.1 validation solves were 37/50 for V1, 42/50 for A, and 41/50 for B. Both fine-tuned models improved aggregate action accuracy and correct mass on that split. The B model's 8×8 top-1 accuracy went from 98.33% to 95.83%. These results show no aggregate catastrophic forgetting on this regression set, with a size-specific regression worth tracking.
+
+| Parameter group | V2-A relative change | V2-B relative change |
+|---|---:|---:|
+| Input stem | 8.51% | 8.72% |
+| Residual block 1 | 17.48% | 17.83% |
+| Residual block 2 | 19.29% | 19.19% |
+| Residual block 3 | 20.52% | 20.70% |
+| Residual block 4 | 20.77% | 20.28% |
+| Policy head | 22.81% | 20.55% |
+
+Update windows took 126.38 seconds for A and 150.20 seconds for B. Their periodic validation and rollout passes took 48.19 and 55.00 seconds, respectively, excluding the shared initial baseline. Both peaked at 13.83 MiB allocated and 18 MiB reserved in PyTorch's CUDA allocator during training. Independent reloads reproduced all four roles for each arm, and all 90 original artifact file hashes matched. The offline dashboard and its side-by-side replays use only recorded validation decisions.

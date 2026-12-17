@@ -160,8 +160,18 @@ class Validation:
     @torch.inference_mode()
     def evaluate(self, model: nn.Module, device: str) -> dict[str, dict]:
         """Score every fixed state with sample-weighted sums and an epoch metric transfer."""
+        return self._evaluate(model, device, per_puzzle=False)[0]
+
+    @torch.inference_mode()
+    def evaluate_with_puzzles(self, model: nn.Module, device: str) -> tuple[dict, dict]:
+        """Return the same sample-weighted metrics and per-puzzle action accuracy."""
+        return self._evaluate(model, device, per_puzzle=True)
+
+    def _evaluate(self, model: nn.Module, device: str, *, per_puzzle: bool) -> tuple[dict, dict]:
         model.eval()
         totals = None
+        puzzle_totals = []
+        puzzle_ids = []
         for batch, slices in self.batches:
             batch = transfer_batch(batch, device)
             logits = model(batch["features"])
@@ -172,7 +182,15 @@ class Validation:
                 "none",
                 validate=False,
             )
-            names, sums = _metric_sums(logits, batch, rows, slices)
+            local_ids = tuple(dict.fromkeys(batch["puzzle_index"].tolist())) if per_puzzle else ()
+            local = {f"puzzle_{index}": batch["puzzle_index"] == index for index in local_ids}
+            names, sums = _metric_sums(logits, batch, rows, slices | local)
+            if per_puzzle:
+                # The sample count and top-1 numerator are sufficient for paired accuracy.
+                puzzle_totals.append(sums[-len(local_ids) :, [0, 5]])
+                puzzle_ids.extend(local_ids)
+                sums = sums[: -len(local_ids)]
+                names = names[: -len(local_ids)]
             if totals is None:
                 totals = sums
                 finite = torch.isfinite(logits).all()
@@ -182,42 +200,23 @@ class Validation:
         totals = totals.masked_fill(~finite, torch.nan)
         if not bool(torch.isfinite(totals).all()):
             raise FloatingPointError("Nonfinite validation predictions or metrics")
-        return _serialize((names, totals))
+        by_puzzle = defaultdict(lambda: [0, 0])
+        if per_puzzle:
+            for index, (count, hits) in zip(
+                puzzle_ids, torch.cat(puzzle_totals).tolist(), strict=True
+            ):
+                by_puzzle[index][0] += int(count)
+                by_puzzle[index][1] += int(hits)
+        return _serialize((names, totals)), dict(by_puzzle)
 
     @torch.inference_mode()
     def rollout(self, model: nn.Module, device: str) -> dict:
         """Advance independent empty boards in same-size batches using engine rules."""
-        model.eval()
-        by_size = defaultdict(list)
-        for puzzle in self.puzzles.values():
-            by_size[puzzle.size].append(PuzzleBoard(puzzle.regions))
-        episodes_by_size = {}
-        for size, active in sorted(by_size.items()):
-            start = perf_counter()
-            episodes = []
-            while active:
-                legal = np.stack([board.get_action_mask() for board in active])
-                features = np.stack([encode_state(board) for board in active])
-                logits = model(torch.from_numpy(features).to(device))
-                actions = greedy_action(logits, torch.from_numpy(legal).to(device)).tolist()
-                live = []
-                for board, mask, action in zip(active, legal, actions, strict=True):
-                    invalid = not (0 <= action < len(mask) and mask[action])
-                    if not invalid:
-                        board.place_queen(*decode_action(action, size))
-                    if not invalid and board.status is GameStatus.IN_PROGRESS:
-                        live.append(board)
-                    else:
-                        episodes.append(
-                            Episode(
-                                board.status,
-                                int(board.queen_count),
-                                bool(invalid),
-                                perf_counter() - start,
-                            )
-                        )
-                active = live
-            episodes_by_size[size] = episodes
+        episodes_by_size = defaultdict(list)
+        for index, trace in self.rollout_paths(model, device).items():
+            episodes_by_size[self.puzzles[index].size].append(
+                Episode(GameStatus(trace["status"]), len(trace["actions"]), trace["invalid"], 0.0)
+            )
 
         def summarize(episodes: list[Episode]) -> dict:
             result = episode_summary(episodes, len(episodes))
@@ -226,5 +225,44 @@ class Validation:
 
         return {
             "overall": summarize([ep for group in episodes_by_size.values() for ep in group]),
-            "by_size": {str(size): summarize(group) for size, group in episodes_by_size.items()},
+            "by_size": {
+                str(size): summarize(group) for size, group in sorted(episodes_by_size.items())
+            },
         }
+
+    @torch.inference_mode()
+    def rollout_paths(
+        self, model: nn.Module, device: str, *, batch_size: int | None = None
+    ) -> dict:
+        """Save actual autonomous placements, with no reference solutions in the policy."""
+        model.eval()
+        by_size = defaultdict(list)
+        paths = {}
+        for index, puzzle in self.puzzles.items():
+            by_size[puzzle.size].append((index, PuzzleBoard(puzzle.regions)))
+            paths[index] = {"actions": []}
+        for size, group in sorted(by_size.items()):
+            step = batch_size or len(group)
+            for offset in range(0, len(group), step):
+                active = group[offset : offset + step]
+                while active:
+                    legal = np.stack([board.get_action_mask() for _, board in active])
+                    features = np.stack([encode_state(board) for _, board in active])
+                    logits = model(torch.from_numpy(features).to(device))
+                    if not bool(torch.isfinite(logits).all()):
+                        raise FloatingPointError("Nonfinite rollout logits")
+                    actions = greedy_action(logits, torch.from_numpy(legal).to(device)).tolist()
+                    live = []
+                    for (index, board), mask, action in zip(active, legal, actions, strict=True):
+                        trace = paths[index]
+                        invalid = not (0 <= action < len(mask) and mask[action])
+                        if not invalid:
+                            board.place_queen(*decode_action(action, size))
+                            trace["actions"].append(action)
+                        status = board.status
+                        if not invalid and status is GameStatus.IN_PROGRESS:
+                            live.append((index, board))
+                        else:
+                            trace.update(status=status.value, invalid=bool(invalid))
+                    active = live
+        return paths
