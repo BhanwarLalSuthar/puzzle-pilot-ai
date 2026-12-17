@@ -187,6 +187,23 @@ Open `experiments/phase5c_heldout_seed42/evaluation_report.html` directly from d
 
 `scripts/evaluate_held_out.py --validate-only` checks the pipeline on validation. The completed test evaluation remains a historical benchmark. Its labels have been used, so future model development should use train and validation and reserve a new untouched benchmark for final evaluation.
 
+## Build the Phase 6A development dataset
+
+The Phase 6A configuration sets explicit size and split quotas. The generator uses independent development and reserved-test seeds and excludes all v0.1 canonical puzzle identities. The pool command writes a frozen generation plan and checkpoints each completed size. A repeat with the same plan can continue from those checkpoints.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/benchmark_phase6a.py
+.\.venv\Scripts\python.exe scripts/generate_phase6a_pool.py
+.\.venv\Scripts\python.exe scripts/build_phase6a_dataset.py
+.\.venv\Scripts\python.exe scripts/report_phase6a_dataset.py
+```
+
+The build uses the frozen epoch-2 model on new training puzzles and applies the lowest row-major correct action if the model proposes an incorrect placement. It combines these visited states with stratified examples and retains both provenances on shared states. Validation and reserved test use deterministic stratified sampling. The builder deep-verifies the staged dataset before publishing a new directory. The existing loader accepts complete schema-2 datasets and continues to support the v0.1 pilot. A partial build is diagnosable from its manifest and unavailable through the training loader.
+
+Open `experiments/phase6a/dataset_quality_report.html` locally. Its training explorer filters by size, mode, singleton count, and intervention status. The replay uses a dashed outline for an incorrect model proposal and a solid outline for the action that was applied. [Dataset design and measured distributions](docs/architecture.md#fine-tuning-data-preparation-phase-6a)
+
+The verified v1.0 build contains **5,000 puzzles and 79,456 states**, including 67,456 distinct training states and 6,000 states each for validation and reserved test. The frozen policy required **4,983 interventions across 27,200 decisions**. The verifier checked all splits for structural and expert consistency. The reserved benchmark remains unused for predictive evaluation.
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -202,7 +219,8 @@ Open `experiments/phase5c_heldout_seed42/evaluation_report.html` directly from d
 | 5A | Supervised loss, metrics, AdamW, single steps, and diagnostic learning | Complete, awaiting review |
 | 5B | Full supervised training | Complete, awaiting review |
 | 5C | Independent evaluation, paired uncertainty, failure analysis, and replay | Complete, awaiting review |
-| 6 | Fine-tuning and curriculum learning | Pending |
+| 6A | Generation benchmark, verified development dataset, expert-corrected collection, and reserved benchmark | Complete, awaiting review |
+| 6B | Fine-tuning and curriculum experiments | Pending |
 | 7 | Reinforcement learning | Planned |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |

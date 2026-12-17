@@ -1,0 +1,24 @@
+{
+  "dataset_version": "v1.0",
+  "master_seed": 610421,
+  "reserved_seed": 862147,
+  "output_directory": "datasets/v1.0",
+  "counts": {
+    "4": {"train": 200, "validation": 40, "test": 40},
+    "5": {"train": 400, "validation": 60, "test": 60},
+    "6": {"train": 800, "validation": 100, "test": 100},
+    "7": {"train": 1200, "validation": 150, "test": 150},
+    "8": {"train": 1400, "validation": 150, "test": 150}
+  },
+  "mixture": {
+    "4": {"standard": 100},
+    "5": {"standard": 40, "mutation": 40, "delay_20": 20},
+    "6": {"mutation": 45, "delay_20": 30, "delay_40": 25},
+    "7": {"mutation": 35, "delay_30": 50, "delayed": 15},
+    "8": {"mutation": 40, "delay_40": 45, "delayed": 15}
+  },
+  "max_attempts_per_group": 35000,
+  "max_seconds_per_group": 240,
+  "samples_per_puzzle": 12,
+  "policy_batch_size": 64
+}

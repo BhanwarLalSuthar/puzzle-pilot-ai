@@ -77,3 +77,9 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - The same puzzle contributes related states and, for randomized baselines, repeated outcomes. Resample puzzles within board size and keep the policies paired on each draw. The observed 1.54-point solve-rate difference versus forced-move-first had a paired 95% interval from −12.06 to +15.02 points.
 - Test top-1 was 98.50% on sampled solution-consistent states and 94.62% on autonomous decisions through the first mistake. The autonomous sample follows the policy’s own choices. All 50 first moves were correct, and 14 puzzles still reached a dead end.
 - Trace analysis can locate the first placement outside the verified solution and rank the alternatives using the recorded logits. An available forced move was ignored in 12 of 14 failures. That is an observable pattern in the pilot and a candidate for further study on development data.
+
+## Phase 6A
+
+- Changing the generator changes which shortcuts are available. At size 8, mean singleton regions fell from 4.08 in the pilot development data to 3.02 in v1.0. Most new puzzles are larger, so within-size comparisons help distinguish generator changes from size composition.
+- Expert correction lets a fixed policy contribute states along its own decision path while keeping a valid placement-only target at each step. An expert action replaces an incorrect proposal before the board changes. One state can appear in both the stratified and policy traces and retain both sources.
+- Intervention rates describe this particular frozen policy and the states it visited with expert assistance. The rate reached 29.25% with three queens placed. Use the new validation subsets to measure what a fine-tuned policy learns, and keep the reserved benchmark for a final comparison.

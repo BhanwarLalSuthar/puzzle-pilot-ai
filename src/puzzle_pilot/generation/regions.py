@@ -39,7 +39,12 @@ def plant_queens(size: int, rng: Generator, max_nodes: int) -> tuple[int, ...] |
 
 
 def grow_regions(
-    columns: tuple[int, ...], rng: Generator, *, protect_seeds: bool = False
+    columns: tuple[int, ...],
+    rng: Generator,
+    *,
+    protect_seeds: bool = False,
+    delayed_count: int | None = None,
+    balanced: bool = False,
 ) -> NDArray[np.intp]:
     """Grow through random edges, optionally delaying expansion of some seed cells."""
     size = len(columns)
@@ -54,21 +59,32 @@ def grow_regions(
             if 0 <= r < size and 0 <= c < size and layout[r, c] == -1:
                 frontier.append((r, c, region))
 
-    protected = (
-        set(rng.choice(size, size=size // 2, replace=False).tolist()) if protect_seeds else set()
-    )
+    delay = size // 2 if protect_seeds else 0
+    if delayed_count is not None:
+        delay = delayed_count
+    protected = set(rng.choice(size, size=delay, replace=False).tolist()) if delay else set()
+    region_sizes = [1] * size
     for row, col in enumerate(columns):
         if row not in protected:
             add_neighbors(row, col, row)
 
     def expand_frontier() -> None:
         while frontier:
-            index = int(rng.integers(len(frontier)))
+            if balanced:
+                live = [i for i, (r, c, _) in enumerate(frontier) if layout[r, c] == -1]
+                if not live:
+                    break
+                least = min(region_sizes[frontier[i][2]] for i in live)
+                choices = [i for i in live if region_sizes[frontier[i][2]] == least]
+                index = int(rng.choice(choices))
+            else:
+                index = int(rng.integers(len(frontier)))
             row, col, region = frontier[index]
             frontier[index] = frontier[-1]
             frontier.pop()
             if layout[row, col] == -1:
                 layout[row, col] = region
+                region_sizes[region] += 1
                 add_neighbors(row, col, region)
 
     expand_frontier()
@@ -77,3 +93,51 @@ def grow_regions(
         add_neighbors(row, columns[row], row)
     expand_frontier()
     return layout
+
+
+def mutate_boundaries(
+    layout: NDArray[np.intp],
+    columns: tuple[int, ...],
+    rng: Generator,
+    attempts: int,
+) -> NDArray[np.intp]:
+    """Transfer boundary cells when imbalance falls, retaining anchors and connectivity."""
+    mutated = layout.copy()
+    size = len(columns)
+    counts = np.bincount(mutated.ravel(), minlength=size)
+
+    def neighbors(r: int, c: int):
+        return (
+            (y, x)
+            for y, x in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1))
+            if 0 <= y < size and 0 <= x < size
+        )
+
+    for _ in range(attempts):
+        candidates = [
+            (r, c, int(mutated[y, x]))
+            for r, c in np.ndindex(mutated.shape)
+            if c != columns[r]
+            for y, x in neighbors(r, c)
+            if counts[mutated[r, c]] > counts[mutated[y, x]] + 1
+        ]
+        if not candidates:
+            break
+        r, c, target = candidates[int(rng.integers(len(candidates)))]
+        source = int(mutated[r, c])
+        mutated[r, c] = target
+        # The receiver stays connected via the sampled edge. Only the donor can split.
+        anchor = (source, columns[source])
+        seen = {anchor}
+        pending = [anchor]
+        while pending:
+            for cell in neighbors(*pending.pop()):
+                if cell not in seen and mutated[cell] == source:
+                    seen.add(cell)
+                    pending.append(cell)
+        if len(seen) == counts[source] - 1:
+            counts[source] -= 1
+            counts[target] += 1
+        else:
+            mutated[r, c] = source
+    return mutated

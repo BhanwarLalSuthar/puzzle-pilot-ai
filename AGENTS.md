@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 5C (independent held-out evaluation and puzzle replay) is complete and awaiting owner review.** Phase 6 is pending. The v0.1 pilot is an immutable local evaluation artifact.
+**Phase 6A (fine-tuning dataset preparation) is complete and awaiting owner review.** Phase 6B fine-tuning is pending. The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -16,7 +16,7 @@ Generation uses local seeded randomness, bounded attempts, solver-verified count
 
 Feature schema 1 takes only observable board state. Keep solution targets, expert order, and identity metadata separate from model inputs. Verify uniqueness from an empty layout at the puzzle boundary and reuse that verification across states. Use oriented state identities for deduplication and canonical puzzle fingerprints for future split grouping.
 
-Split canonical puzzles before sampling and keep their states together. Treat built datasets as immutable local artifacts. To expand a dataset while keeping its evaluation assignments, supply the prior dataset with `--preserve-assignments` and choose a new output directory. The v1.0 configuration is a request specification for later work.
+Split canonical puzzles before sampling and keep their states together. Treat built datasets as immutable local artifacts. The Phase 3B builder can expand a dataset while retaining its assignments with `--preserve-assignments`. Phase 6A uses `configs/datasets/phase6a_v1_0.json` and excludes all v0.1 identities. Keep expert-corrected provenance in training sidecars keyed by state ID. The v1.0 reserved benchmark has 500 puzzles and is set aside for independent final evaluation.
 
 Keep loader batches homogeneous in board size and move only the current batch to the target device. Use train and validation for exploratory label analysis and validation for full-puzzle baseline rollouts. Reserve test labels for final evaluation. Report both action correctness and completion rate, with size, depth, and singleton breakdowns where applicable.
 
@@ -43,7 +43,7 @@ Phase 5C used the v0.1 test labels once for independent evaluation of the frozen
 3. State encoding and sampling (3A), followed by dataset work (3B and 3C).
 4. Custom neural network architecture.
 5. Supervised learning primitives (5A), followed by full training (5B) and evaluation (5C).
-6. Fine-tuning and curriculum learning.
+6. Fine-tuning dataset preparation (6A), followed by fine-tuning and curriculum experiments (6B).
 7. Reinforcement learning.
 8. Playwright browser automation against only our own local puzzle environment.
 9. Computer vision using OpenCV.

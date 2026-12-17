@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass
 from hashlib import file_digest
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zipfile import BadZipFile
 
 import numpy as np
@@ -18,6 +18,7 @@ from .splitting import derive_seed, split_counts
 from .statistics import DatasetStatistics
 from .storage import (
     NO_EXPERT_ACTION,
+    PHASE6_STORAGE_SCHEMA_VERSION,
     STORAGE_SCHEMA_VERSION,
     Arrays,
     PuzzleRecord,
@@ -31,6 +32,9 @@ from .storage import (
 )
 from .targets import VerifiedSolution, build_targets
 from .validation import validate_sample
+
+if TYPE_CHECKING:
+    from .phase6_config import Phase6Config
 
 METADATA_FILES = {"config.json", "puzzles.jsonl", "statistics.json"}
 
@@ -84,7 +88,10 @@ def _verify_files(root: Path, expected: set[str]) -> None:
 
 
 def _verify_puzzles(
-    records: list[PuzzleRecord], config: DatasetConfig, deep: bool
+    records: list[PuzzleRecord],
+    config: DatasetConfig | Phase6Config,
+    deep: bool,
+    expected_counts: Counter[tuple[int, str]] | None = None,
 ) -> tuple[list[StateIdentity], list[VerifiedSolution]]:
     identities = []
     solutions = []
@@ -126,12 +133,16 @@ def _verify_puzzles(
         fingerprints.add(identity.puzzle_id)
         observed[size, split] += 1
         identities.append(identity)
-    expected = Counter(
-        {
-            (size, split): count
-            for size, total in config.puzzle_counts
-            for split, count in split_counts(total, config.split_ratios).items()
-        }
+    expected = (
+        expected_counts
+        if expected_counts is not None
+        else Counter(
+            {
+                (size, split): count
+                for size, total in config.puzzle_counts
+                for split, count in split_counts(total, config.split_ratios).items()
+            }
+        )
     )
     if observed != expected:
         raise DatasetIntegrityError(
@@ -145,11 +156,12 @@ def _verify_rows(
     relative: str,
     size: int,
     split: str,
-    config: DatasetConfig,
+    config: DatasetConfig | Phase6Config,
     records: list[PuzzleRecord],
     identities: list[StateIdentity],
     solutions: list[VerifiedSolution],
     seen: set[bytes],
+    expected_samples: Counter[int] | None = None,
 ) -> None:
     expected_indices = {
         p["puzzle_index"] for p in records if p["split"] == split and p["board_size"] == size
@@ -209,7 +221,8 @@ def _verify_rows(
             raise DatasetIntegrityError(f"{relative} sample {row}, puzzle {index}: {exc}") from exc
     expected_depths = set(range(min(size, config.samples_per_puzzle)))
     for index in expected_indices:
-        if counts[index] != config.samples_per_puzzle or depths.get(index) != expected_depths:
+        quota = config.samples_per_puzzle if expected_samples is None else expected_samples[index]
+        if counts[index] != quota or depths.get(index) != expected_depths:
             raise DatasetIntegrityError(
                 f"{relative}: wrong sample count or depths for puzzle {index}"
             )
@@ -276,6 +289,12 @@ def _verify(root: Path, deep: bool) -> VerificationReport:
 def verify_dataset(root: Path, *, deep: bool = False) -> VerificationReport:
     """Reload all shards. Deep mode also solves every puzzle and replays every state."""
     try:
+        if read_json(root / "manifest.json").get("storage_schema_version") == (
+            PHASE6_STORAGE_SCHEMA_VERSION
+        ):
+            from .phase6_integrity import verify_phase6
+
+            return verify_phase6(root, deep=deep)
         return _verify(root, deep)
     except DatasetIntegrityError:
         raise

@@ -17,6 +17,7 @@ class SamplingMethod(StrEnum):
     TRAJECTORY = "trajectory"
     RANDOM_SUBSET = "random_subset"
     STRATIFIED = "stratified"
+    EXPERT_CORRECTED = "expert_corrected"
 
 
 @dataclass(frozen=True, slots=True)

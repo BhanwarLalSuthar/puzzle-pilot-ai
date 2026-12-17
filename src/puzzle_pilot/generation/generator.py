@@ -1,6 +1,6 @@
 """Solution-first generation with rejection sampling and bounded batches."""
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from numbers import Real
 from time import perf_counter
 
@@ -11,7 +11,7 @@ from puzzle_pilot.environment.rules import is_integer
 from puzzle_pilot.solvers import BacktrackingSolver
 
 from .canonical import canonical_layout, layout_fingerprint
-from .regions import grow_regions, plant_queens
+from .regions import grow_regions, mutate_boundaries, plant_queens
 from .result import (
     GeneratedPuzzle,
     GenerationBatch,
@@ -38,12 +38,29 @@ class PuzzleGenerator:
         solver: BacktrackingSolver | None = None,
         max_plant_nodes: int = 10_000,
         protect_seeds: bool | None = None,
+        mode: str = "legacy",
+        delayed_fraction: float | None = None,
+        mutation_attempts: int = 8,
     ) -> None:
         self._seed = _integer_at_least(seed, 0, "seed")
         self._max_plant_nodes = _integer_at_least(max_plant_nodes, 1, "max_plant_nodes")
         if protect_seeds is not None and not isinstance(protect_seeds, bool):
             raise ValueError("protect_seeds must be a bool or None")
         self._protect_seeds = protect_seeds
+        if mode not in ("legacy", "standard", "delayed", "balanced", "mutation"):
+            raise ValueError("Unknown region growth mode")
+        if mode != "legacy" and protect_seeds is not None:
+            raise ValueError("Use either the legacy protect_seeds setting or a growth mode")
+        if delayed_fraction is not None and (
+            mode not in ("delayed", "mutation")
+            or isinstance(delayed_fraction, bool)
+            or not isinstance(delayed_fraction, Real)
+            or not 0 < delayed_fraction < 1
+        ):
+            raise ValueError("A delayed fraction in (0, 1) requires delayed or mutation mode")
+        self._mode = mode
+        self._delayed_fraction = delayed_fraction
+        self._mutation_attempts = _integer_at_least(mutation_attempts, 1, "mutation_attempts")
         if solver is not None and not isinstance(solver, BacktrackingSolver):
             raise ValueError("solver must be a BacktrackingSolver")
         self._solver = solver if solver is not None else BacktrackingSolver()
@@ -70,6 +87,7 @@ class PuzzleGenerator:
         max_attempts: int = 1000,
         max_seconds: float | None = None,
         exclude_fingerprints: Collection[str] = (),
+        observe_candidate: Callable[[tuple[int, ...]], None] | None = None,
     ) -> GenerationBatch:
         """Return up to count distinct puzzles under an overall attempt budget.
 
@@ -80,6 +98,9 @@ class PuzzleGenerator:
         count = _integer_at_least(count, 1, "count")
         size = _integer_at_least(size, 4, "size")
         protect_seeds = size >= 6 if self._protect_seeds is None else self._protect_seeds
+        if self._mode != "legacy":
+            protect_seeds = self._mode in ("delayed", "mutation")
+        delay = None if self._delayed_fraction is None else int(size * self._delayed_fraction)
         max_attempts = _integer_at_least(max_attempts, 1, "max_attempts")
         if not isinstance(require_unique, bool):
             raise ValueError("require_unique must be a bool")
@@ -109,7 +130,15 @@ class PuzzleGenerator:
                 planting_failures += 1
                 continue
 
-            layout = grow_regions(columns, rng, protect_seeds=protect_seeds)
+            layout = grow_regions(
+                columns,
+                rng,
+                protect_seeds=protect_seeds,
+                delayed_count=delay,
+                balanced=self._mode == "balanced",
+            )
+            if self._mode == "mutation":
+                layout = mutate_boundaries(layout, columns, rng, self._mutation_attempts)
             planted = tuple(enumerate(columns))
             board = PuzzleBoard(layout)
             for cell in planted:
@@ -118,6 +147,10 @@ class PuzzleGenerator:
                 raise RuntimeError("Generation invariant failed: planted queens do not solve board")
             board.reset()
             valid += 1
+            if observe_candidate is not None:
+                observe_candidate(
+                    tuple(np.bincount(board.regions.ravel(), minlength=size).tolist())
+                )
 
             identity = canonical_layout(layout)
             fingerprint = layout_fingerprint(identity)
@@ -162,6 +195,9 @@ class PuzzleGenerator:
                 max_attempts,
                 self._max_plant_nodes,
                 protect_seeds,
+                self._mode,
+                self._delayed_fraction,
+                self._mutation_attempts if self._mode == "mutation" else 0,
             )
             puzzles.append(GeneratedPuzzle(board, planted, expert, metadata, metrics))
             seen.add(identity)

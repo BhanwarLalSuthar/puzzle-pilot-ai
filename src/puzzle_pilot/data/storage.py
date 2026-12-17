@@ -13,6 +13,7 @@ from .encoding import FeatureChannel
 from .sample import StateIdentity
 
 STORAGE_SCHEMA_VERSION = 1
+PHASE6_STORAGE_SCHEMA_VERSION = 2
 NO_EXPERT_ACTION = -1
 type Arrays = dict[str, NDArray[Any]]
 
@@ -130,9 +131,14 @@ def state_digest(identity: StateIdentity) -> bytes:
 class SemanticDigest:
     """Hash logical puzzle records and decoded arrays with unambiguous framing."""
 
-    def __init__(self, feature_schema: int, records: Iterable[PuzzleRecord]) -> None:
+    def __init__(
+        self,
+        feature_schema: int,
+        records: Iterable[PuzzleRecord],
+        storage_schema: int = STORAGE_SCHEMA_VERSION,
+    ) -> None:
         self._hash = sha256()
-        self._update(json_bytes(["puzzle-pilot/semantic", STORAGE_SCHEMA_VERSION, feature_schema]))
+        self._update(json_bytes(["puzzle-pilot/semantic", storage_schema, feature_schema]))
         for record in records:
             self._update(
                 json_bytes(
@@ -149,6 +155,10 @@ class SemanticDigest:
     def _update(self, data: bytes | memoryview) -> None:
         self._hash.update(len(data).to_bytes(8, "big"))
         self._hash.update(data)
+
+    def add_metadata(self, name: str, value: object) -> None:
+        """Include versioned provenance without depending on JSON whitespace or timestamps."""
+        self._update(json_bytes([name, value]))
 
     def add_shard(self, relative_path: str, arrays: Arrays) -> None:
         """Add arrays in name order, independent of ZIP metadata and compression."""

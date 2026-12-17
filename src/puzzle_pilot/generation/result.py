@@ -17,6 +17,9 @@ class GenerationMetadata:
     max_attempts: int
     max_plant_nodes: int
     protect_seeds: bool
+    mode: str = "legacy"
+    delayed_fraction: float | None = None
+    mutation_attempts: int = 0
 
 
 @dataclass(frozen=True, slots=True)

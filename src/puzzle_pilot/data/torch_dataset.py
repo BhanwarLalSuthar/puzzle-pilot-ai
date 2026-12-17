@@ -15,7 +15,14 @@ from puzzle_pilot.environment.rules import is_integer
 
 from .dataset_config import SPLITS
 from .integrity import verify_dataset
-from .storage import STORAGE_SCHEMA_VERSION, Arrays, load_shard, read_json, shard_path
+from .storage import (
+    PHASE6_STORAGE_SCHEMA_VERSION,
+    STORAGE_SCHEMA_VERSION,
+    Arrays,
+    load_shard,
+    read_json,
+    shard_path,
+)
 
 type Verification = Literal["none", "structural", "deep"]
 
@@ -66,9 +73,9 @@ class PuzzleDataset(Dataset[PuzzleItem]):
         self.split = split
         verify_loading_source(self.root, verification)
         manifest = read_json(self.root / "manifest.json")
-        if (
-            manifest.get("status") != "complete"
-            or manifest.get("storage_schema_version") != STORAGE_SCHEMA_VERSION
+        if manifest.get("status") != "complete" or manifest.get("storage_schema_version") not in (
+            STORAGE_SCHEMA_VERSION,
+            PHASE6_STORAGE_SCHEMA_VERSION,
         ):
             raise ValueError("Expected a complete dataset with the supported storage schema")
         self.dataset_version = manifest["dataset_version"]

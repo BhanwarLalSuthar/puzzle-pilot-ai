@@ -328,3 +328,72 @@ The frozen policy’s test solve rate was 72.00% with a 95% Wilson interval of 5
 The failure classifier locates the first legal placement outside the unique solution. An error makes the remaining placement-only episode unsolvable, so later moves stay in the replay but leave the solution-preserving accuracy denominator. The 14 first errors occurred at depths 1, 2, 3, 4, and 5 on 2, 2, 6, 3, and 1 puzzles, respectively. The second-ranked move was correct in ten failures and the third-ranked move was correct in four. Twelve errors ignored an available forced move, six ignored an available singleton, two occurred without a forced move, and three were within 0.1 logits of the highest-ranked correct action. Flags can overlap. All 50 first placements were correct. The autonomous trajectory scored 94.62% over 260 decisions through each first error, compared with 98.50% on sampled solution-consistent states. Forced moves were available on 92.31% and 97.00% of the two state sets, respectively.
 
 On the RTX A500 Laptop GPU, the warmed, single-board forward pass took 1.17 ms median and 1.62 ms P95 over 285 decisions. Timing fences CUDA on both sides of the forward call. Mean end-to-end episode time was 12.69 ms including state encoding, transfers, masking, placements, and trace collection. There were zero invalid actions. Parameter fingerprints, all 20 pilot file hashes, and the original training run’s file hashes matched before and after evaluation. The v0.1 test labels are now used. Preserve this run for review, use development splits to investigate errors, and reserve a new untouched benchmark before the next final evaluation.
+
+## Fine-tuning data preparation (Phase 6A)
+
+The dedicated configuration `configs/datasets/phase6a_v1_0.json` uses explicit quotas for each board size and split. The earlier `training_v1_0.json` remains a provisional request. Before generating, the benchmark hashes v0.1 and the completed Phase 5A–5C artifacts, checks the epoch-2 checkpoint identity, and extracts all 500 v0.1 canonical fingerprints. Those identities serve as exclusions. Phase 5C test outcomes and traces supply no inputs to the dataset.
+
+The standard and legacy delayed generators retain their original seeded behavior. Fractional delays protect `floor(size × fraction)` planted cells before releasing their frontiers. Balanced growth picks a random available edge from the smallest region with remaining frontier. Mutation tries a bounded sequence of boundary transfers from larger to smaller neighboring regions. Every transfer keeps the queen anchors, verifies the donor remains connected, and reduces region-size imbalance. The receiver remains connected through the transfer edge. A complete candidate must still pass the original board rules and the expert solver’s uniqueness count.
+
+The benchmark compares a matched candidate budget at 5×5 through 8×8 with three seeds. Its candidate-layout statistics include duplicates and later solver rejections. Its accepted-layout statistics summarize distinct unique puzzles. The build freezes mode weights from those measurements before starting reserved generation. It uses development seed 610421 and reserved seed 862147. Each size, split, and mode has an independent derived candidate stream, an exact target apportioned by largest remainder, and finite attempt and time budgets. A single exclusion set per size spans all its mode/split groups. Pool checkpoints written per size allow a repeat invocation to skip completed sizes. A shortfall remains visible as a partial status and blocks the training loader.
+
+Each new training puzzle receives 12 stratified states and a corrected rollout from the frozen Phase 5B epoch-2 policy. CUDA inference is in evaluation and inference modes, using observable tensors and legal-action masking. Beginning at the empty state, the model proposes a greedy placement. The verified target identifies the remaining correct queens. If the proposal is wrong, the lowest row-major correct action is applied and the intervention is recorded. The model continues on that valid trajectory. This is Dataset Aggregation–inspired expert-corrected collection with one frozen policy. Unrestricted on-policy collection could visit states that require action removal. Those states have no valid placement-only target in this task.
+
+The builder deduplicates by canonical puzzle, oriented layout, and sorted placed actions. Training JSONL sidecars record both sources when they share a state, plus the proposal, probability, correction, resulting action and target set. The compressed numeric arrays retain the original ten observable feature channels, masks, and target distribution. Model inputs contain the observable tensor. Policy and expert bookkeeping remain in the sidecar or supervision fields. Schema 2 includes provenance in the semantic digest and has file-level SHA-256 checksums.
+
+Validation and reserved test use the same 12-state depth-stratified sampler. Their pools are generated and verified independently of model outputs. Only structural and expert integrity checks run on the reserved split. Deep verification checks solver uniqueness, every feature and target, exact references, complete depth coverage, seeded training provenance, and corrected trajectory transitions. It uses the existing verification and loader entry points and keeps the previous artifact format readable.
+
+Challenge filters are deterministic. They cover singleton counts on the full board, singleton and forced availability at the state, mixed legal choices, depths from 2 through size minus 2, and sizes 7–8. The high-search-cost filter uses nodes visited at or above the training-puzzle 90th percentile with the higher quantile method. These are measurable evaluation slices. Solver effort and lack of forced moves do not by themselves establish difficulty for people or learned policies.
+
+### Measured benchmark and frozen mixture
+
+Each benchmark cell used 384 attempts across seeds 60017, 60029, and 60041. Candidate and accepted singleton distributions, duplicate rates, throughput, and solver counters are recorded in `experiments/phase6a/generation_benchmark.json`.
+
+| Size | Standard | Legacy delay | Delay 20% | Delay 30% | Delay 40% | Delay 50% | Balanced | Mutation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5×5 | 81 | 300 | 211 | 211 | 300 | 300 | 1 | 113 |
+| 6×6 | 11 | 236 | 47 | 47 | 119 | 236 | 0 | 81 |
+| 7×7 | 2 | 104 | 5 | 37 | 37 | 104 | 0 | 27 |
+| 8×8 | 0 | 91 | 0 | 9 | 30 | 91 | 0 | 26 |
+
+Legacy delay gave the best yield at the larger sizes. At 8×8, accepted legacy-delay puzzles averaged 4.09 singleton regions. Delay 40% averaged 3.17, and mutation averaged 2.46. The mixture retains useful legacy-delay yield while allocating most of the larger-board budget to lower-singleton options. Balanced growth yielded one unique board across the four sizes, which supplied too little accepted data to characterize its puzzle distribution.
+
+| Size | Frozen mode weights | Training puzzles / states | Validation puzzles / states | Reserved puzzles / states |
+|---|---|---:|---:|---:|
+| 4×4 | Standard 100% | 200 / 2,525 | 40 / 480 | 40 / 480 |
+| 5×5 | Standard 40%, mutation 40%, delay 20% at weight 20% | 400 / 5,749 | 60 / 720 | 60 / 720 |
+| 6×6 | Mutation 45%, delay 20% at weight 30%, delay 40% at weight 25% | 800 / 12,659 | 100 / 1,200 | 100 / 1,200 |
+| 7×7 | Mutation 35%, delay 30% at weight 50%, legacy delay 15% | 1,200 / 20,704 | 150 / 1,800 | 150 / 1,800 |
+| 8×8 | Mutation 40%, delay 40% at weight 45%, legacy delay 15% | 1,400 / 25,819 | 150 / 1,800 | 150 / 1,800 |
+| **Total** | | **4,000 / 67,456** | **500 / 6,000** | **500 / 6,000** |
+
+All 5,000 puzzles met their quotas. Generation took 503.88 seconds with four CPU workers. The sampling and write phase took 132.95 seconds, with frozen-model inference on the RTX A500 Laptop GPU. Staged deep verification took 55.33 seconds. The published dataset occupies 42,176,452 bytes, of which 9,320,675 bytes are compressed numerical shards. The v1.0 semantic fingerprint is `616c0ec822a6d01991d9ea4c88882c83dca7bd7dc0a3c5bed431814aac9a7b57`. All 51 original artifact files and the frozen model tensor fingerprint matched the recorded values.
+
+The 48,000 stratified training states and 27,200 corrected-policy states shared 7,744 state IDs. Their union contains 67,456 rows and keeps all 4,983 distinct intervention states. The overall intervention rate was 18.32%, rising to 29.25% at depth 3. During interventions, 24.12% of states had an available singleton move and 77.92% had a forced move. These figures measure the frozen policy along corrected trajectories.
+
+### Development quality and validation subsets
+
+| Development metric | v0.1 train and validation | v1.0 train and validation |
+|---|---:|---:|
+| Puzzles | 450 | 4,500 |
+| States | 5,400 | 73,456 |
+| Mean singleton regions | 2.26 | 2.15 |
+| Zero singleton regions | 22.00% | 8.00% |
+| At most one singleton region | 38.00% | 28.18% |
+| More than half singleton regions | 5.56% | 1.47% |
+| States without an available forced move | 177 | 2,660 |
+
+Mean singleton counts for sizes 6, 7 and 8 fell from 3.04, 3.14 and 4.08 to 1.63, 2.24 and 3.02, respectively. The v1.0 development distribution includes a much larger share of 7×7 and 8×8 puzzles and a higher singleton mean at size 5. Aggregate zero-singleton prevalence fell even as it rose within each of sizes 6–8. Forced moves remain available in 96.38% of the new development states. The report exposes these distributions, benchmark yields and training replays for scrutiny.
+
+| Validation subset | Puzzles | States |
+|---|---:|---:|
+| Zero-singleton board | 52 | 624 |
+| At most one singleton region | 150 | 1,800 |
+| No available singleton move | 464 | 1,780 |
+| No available forced move | 97 | 148 |
+| Mixed-choice state | 500 | 4,747 |
+| Intermediate depth | 500 | 3,520 |
+| Size 7 or 8 | 300 | 3,600 |
+| At least 55 search nodes | 47 | 564 |
+
+The reserved split contains 500 independently seeded puzzles. Its structural and expert checks are complete. Predictive evaluation remains reserved for a later phase.
