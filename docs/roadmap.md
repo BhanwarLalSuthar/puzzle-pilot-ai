@@ -15,7 +15,8 @@
 | 5C | Frozen held-out evaluation, matched baselines, paired uncertainty, failure analysis, and replay | Complete, awaiting review |
 | 6A | Generation benchmark, independent split inventory, expert-corrected states, and quality report | Complete, awaiting review |
 | 6B | Matched full-network fine-tuning, paired validation, and legacy regression | Complete, awaiting review |
-| 6C | Follow-up fine-tuning and curriculum experiments | Pending |
+| 6C | Multi-seed loss and initialization ablations, research report, and checkpoint selection | Complete, awaiting review |
+| 6D | Independent evaluation of the selected checkpoint on the reserved v1.0 benchmark | Pending |
 | 7 | Reinforcement learning | Planned |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |

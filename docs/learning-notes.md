@@ -90,3 +90,10 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Matching update counts, batch sizes, and board-size order controls training exposure at the presentation level. The larger combined pool still supplies more distinct states and changes which examples repeat. The stratified arm includes intervention states shared with ordinary sampling.
 - V2-B solved two more validation puzzles than V2-A at the matched budget. The paired interval spanned −3.40 to +4.20 percentage points. More training seeds are needed to measure how stable this difference is.
 - A legacy regression check can detect forgetting after fine-tuning on a shifted distribution. Both models improved the overall v0.1 validation solve count, while V2-B's 8×8 action accuracy fell by 2.50 points. Inspect size-specific results alongside aggregate scores.
+
+## Phase 6C
+
+- Set NLL rewards total probability on correct actions. Uniform-target cross-entropy also rewards spreading probability among them. On validation states with several correct moves, set NLL alone put 90.01% of the correct-set probability on the top correct choice, compared with 35.98% under cross-entropy and 39.11% under the hybrid.
+- Set NLL alone reached 98.91% top-1 accuracy on sampled validation states and solved 62.67% of full puzzles. The hybrid reached 98.60% top-1 and solved 72.53%. The different rankings make it important to choose a training objective using the rollout metric the project aims to improve.
+- The combined-data runs share the exact ordered batches within a seed. Separate model and sampling RNG streams let the scratch run change initialization while preserving training exposure. The pretrained run's advantage measures the effect at the shared budget and learning rate.
+- Each bootstrap draw retains all compared seed outcomes for a sampled puzzle. The resulting interval reflects puzzle variability for the trained models. The seed-specific differences and sample standard deviations describe the variability observed across three training seeds.

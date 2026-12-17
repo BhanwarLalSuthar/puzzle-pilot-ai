@@ -28,8 +28,11 @@ class FineTuningConfig:
     training: SupervisedConfig
 
     def __post_init__(self) -> None:
-        if (self.arm, self.provenance) not in (("a", "stratified"), ("b", "combined")):
-            raise ValueError("Expected arm a/stratified or b/combined")
+        if (self.arm, self.provenance) not in (
+            ("a", "stratified"),
+            *((arm, "combined") for arm in "bcde"),
+        ):
+            raise ValueError("Expected stratified A or combined B through E")
         if (
             type(self.updates) is not int
             or type(self.validation_interval) is not int

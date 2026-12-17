@@ -54,6 +54,7 @@ def select_checkpoints(history: list[dict]) -> dict[str, int]:
 def write_arm_history(directory: Path, history: list[dict]) -> None:
     """Rebuild machine-readable history from the committed checkpoint records."""
     rows = []
+    research = "set_nll" in history[0]["validation"]["states"]["all"]
     for row in history:
         v = row["validation"]
         t = row["training"] or {}
@@ -66,6 +67,16 @@ def write_arm_history(directory: Path, history: list[dict]) -> None:
                     f"validation_{key}": v["states"]["all"][key]
                     for key in ("cross_entropy", "kl_divergence", "top1_accuracy", "correct_mass")
                 },
+                **(
+                    {
+                        "validation_set_nll": v["states"]["all"]["set_nll"],
+                        "training_set_nll": t.get("set_nll"),
+                        "training_optimized_loss": t.get("optimized_loss"),
+                        "training_objective": t.get("objective"),
+                    }
+                    if research
+                    else {}
+                ),
                 **{
                     f"training_{key}": t.get("metrics", {}).get(key)
                     for key in ("cross_entropy", "kl_divergence", "top1_accuracy", "correct_mass")
@@ -118,13 +129,27 @@ def train_window(
     started = perf_counter()
     totals = None
     norms = []
+    research = hasattr(config, "objective")
+    objective = getattr(config, "objective", "cross_entropy")
+    optimized_and_set = []
     for batch in loader:
         result = train_step(
-            model, optimizer, batch, device, config.training, strict=False, defer_metrics=True
+            model,
+            optimizer,
+            batch,
+            device,
+            config.training,
+            strict=False,
+            defer_metrics=True,
+            objective=objective,
+            hybrid_alpha=getattr(config, "hybrid_alpha", 0.5),
+            measure_set=research,
         )
         names, values = result.metric_sums
         totals = values if totals is None else totals + values
         norms.append(result.gradient_norm_before)
+        if research:
+            optimized_and_set.append(torch.stack((result.loss, result.set_nll_mean)))
     if len(norms) != end - start or not norms:
         raise ValueError("A fine-tuning window did not consume the expected updates")
     grad = torch.stack(norms)
@@ -139,8 +164,17 @@ def train_window(
     metrics = _serialize((names, totals))["all"]
     if metrics["samples"] != (end - start) * config.training.batch_size:
         raise ValueError("A fine-tuning window did not consume full batches")
+    objective_metrics = {}
+    if research:
+        optimized, set_nll = torch.stack(optimized_and_set).double().mean(0).tolist()
+        objective_metrics = {
+            "objective": objective,
+            "optimized_loss": optimized,
+            "set_nll": set_nll,
+        }
     elapsed = perf_counter() - started
     return {
+        **objective_metrics,
         "metrics": metrics,
         "metric_timing": "online_pre_update",
         "updates": end - start,

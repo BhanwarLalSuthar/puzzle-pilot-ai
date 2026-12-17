@@ -12,7 +12,7 @@ from puzzle_pilot.data.encoding import FeatureChannel
 from puzzle_pilot.data.loaders import transfer_batch
 
 from .config import SupervisedConfig
-from .losses import masked_soft_target_cross_entropy
+from .losses import masked_set_nll, masked_soft_target_cross_entropy
 from .metrics import PolicyMetrics, policy_metric_sums, summarize_metric_sums
 
 
@@ -26,6 +26,7 @@ class TrainingStep:
     learning_rate: float
     metrics: dict[str, PolicyMetrics] | None
     metric_sums: tuple[tuple[str, ...], Tensor] | None = None
+    set_nll_mean: Tensor | None = None
 
 
 def _metric_sums(
@@ -57,6 +58,9 @@ def train_step(
     slices: Mapping[str, Tensor] | None = None,
     defer_metrics: bool = False,
     mark: Callable[[str], None] | None = None,
+    objective: str = "cross_entropy",
+    hybrid_alpha: float = 0.5,
+    measure_set: bool = False,
 ) -> TrainingStep:
     """Update once, guarding loss and gradients before the optimizer can run.
 
@@ -64,6 +68,8 @@ def train_step(
     collect_metrics=False omits reporting reductions and the post-clipping norm.
     defer_metrics returns device totals for epoch-level aggregation.
     """
+    if objective not in ("cross_entropy", "set_nll", "hybrid") or not 0 <= hybrid_alpha <= 1:
+        raise ValueError("Invalid supervised objective or hybrid coefficient")
     model.train()
     batch = transfer_batch(batch, device, non_blocking=config.pin_memory)
     optimizer.zero_grad(set_to_none=True)
@@ -81,7 +87,22 @@ def train_step(
             "none",
             validate=strict,
         )
-        loss = rows.mean()
+        set_rows = None
+        if objective != "cross_entropy" or measure_set:
+            set_logits = logits.detach() if objective == "cross_entropy" else logits
+            set_rows = masked_set_nll(
+                set_logits,
+                batch["legal_action_mask"],
+                batch["correct_action_mask"],
+                "none",
+                validate=strict,
+            )
+        if objective == "set_nll" or objective == "hybrid" and hybrid_alpha == 0:
+            loss = set_rows.mean()
+        elif objective == "hybrid" and hybrid_alpha != 1:
+            loss = hybrid_alpha * rows.mean() + (1 - hybrid_alpha) * set_rows.mean()
+        else:
+            loss = rows.mean()
     if mark:
         mark("loss")
     if not bool(torch.isfinite(loss) & torch.isfinite(logits).all()):
@@ -129,7 +150,13 @@ def train_step(
     if mark:
         mark("adamw")
     return TrainingStep(
-        loss.detach(), before.detach(), after, float(optimizer.param_groups[0]["lr"]), metrics, sums
+        loss.detach(),
+        before.detach(),
+        after,
+        float(optimizer.param_groups[0]["lr"]),
+        metrics,
+        sums,
+        set_rows.detach().mean() if set_rows is not None else None,
     )
 
 

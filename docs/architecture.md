@@ -447,3 +447,42 @@ Legacy v0.1 validation solves were 37/50 for V1, 42/50 for A, and 41/50 for B. B
 | Policy head | 22.81% | 20.55% |
 
 Update windows took 126.38 seconds for A and 150.20 seconds for B. Their periodic validation and rollout passes took 48.19 and 55.00 seconds, respectively, excluding the shared initial baseline. Both peaked at 13.83 MiB allocated and 18 MiB reserved in PyTorch's CUDA allocator during training. Independent reloads reproduced all four roles for each arm, and all 90 original artifact file hashes matched. The offline dashboard and its side-by-side replays use only recorded validation decisions.
+
+## Multi-seed objective and initialization ablations (Phase 6C)
+
+The Phase 6C protocol defines five conditions across seeds 42, 43, and 44. A uses stratified data and the existing soft-target cross-entropy. B changes the data to the combined deduplicated pool. C uses the combined pool with set NLL. D uses that pool with an equal mixture of soft-target cross-entropy and set NLL. A through D copy the same pretrained V1 weights. E uses the combined pool and cross-entropy with a fresh V1 initialization for its training seed. No condition changes the architecture or target distributions.
+
+The update budget is 4,500 per run, with the Phase 6B batch size, FP32 precision, optimizer settings and fixed board-size quotas. The schedule is independent of model initialization. Within each seed, B, C, D and E use the same eligible states and the same sample-index order. Phase 6B runs can be reused when the dataset identities, training controls, sample plan, and checkpoint roles agree. Extra metrics that were unrecorded during those historical runs remain unavailable at intermediate updates. Their endpoints are remeasured.
+
+For legal action set L, correct set C, and logits z, set NLL is `logsumexp(z[L]) - logsumexp(z[C])`. A common shift by the maximum legal logit preserves accuracy at large offsets. Illegal actions are masked and receive zero gradient. If all legal actions are correct, the terms cancel and give zero. With a single correct action it reduces to the ordinary masked single-label cross-entropy. Uniform-target cross-entropy additionally penalizes low probability on each correct alternative. Hybrid training combines the two objectives with coefficient 0.5. Windows record their optimized objective separately from cross-entropy, KL, and set NLL.
+
+Validation continues at update 0 and every 500 updates. It measures the original target metrics, set NLL, and the distribution conditional on the correct set. The latter includes the largest conditional probability and entropy on states that have multiple correct moves. This helps distinguish strong total mass on the correct set from concentration on one of its actions. When a greedy rollout fails, the analysis joins the hidden answer after selection and records the ranks of remaining correct moves at the first error. No labels enter the autonomous policy call.
+
+Final solve rate is the primary metric. The predefined differences are B minus A for additional policy states, C minus B for set loss, D minus B for hybrid loss, and B minus E for initialization. The initialization comparison applies to the shared learning rate and update budget. The paired bootstrap draws 10,000 samples of canonical puzzles within board size. Each draw moves all matched seed outcomes for its selected puzzles together. Seed-specific differences and sample standard deviations describe observed training variability separately. Three seeds give limited precision for the latter.
+
+The selected Phase 6D condition maximizes mean final solve rate across the three seeds, with mean KL as the secondary criterion. The condition's seed-42 final checkpoint is the predeclared representative. Legacy v0.1 validation is a secondary regression check. Both test splits are outside model selection and predictive evaluation.
+
+The matrix completed with 13 new CUDA runs and reuse of `experiments/phase6b/v2_a_seed42` and `experiments/phase6b/v2_b_seed42`. Every row below represents 500 validation puzzles per seed. Frozen V1 solved 201/500 (40.20%) and reached 95.80% top-1 accuracy on 6,000 validation states.
+
+| Condition | Seed 42 solves | Seed 43 solves | Seed 44 solves | Mean solve rate | Sample SD (pp) | Top-1 | Correct mass | KL | Set NLL |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 350 | 353 | 338 | 69.40% | 1.59 | 97.83% | 90.86% | 0.197055 | 0.110145 |
+| B | 352 | 351 | 350 | 70.20% | 0.20 | 97.86% | 90.80% | 0.198996 | 0.111095 |
+| C | 312 | 312 | 316 | 62.67% | 0.46 | 98.91% | 98.72% | 5.961040 | 0.029446 |
+| D | 360 | 360 | 368 | 72.53% | 0.92 | 98.60% | 92.80% | 0.229675 | 0.085467 |
+| E | 311 | 317 | 317 | 63.00% | 0.69 | 97.34% | 87.03% | 0.270163 | 0.157974 |
+
+| Matched comparison | Final solve difference (pp) | 95% puzzle-bootstrap interval (pp) |
+|---|---:|---:|
+| B minus A, combined data | +0.80 | −1.47 to +3.07 |
+| C minus B, set NLL | −7.53 | −11.07 to −4.13 |
+| D minus B, hybrid loss | +2.33 | +0.47 to +4.27 |
+| B minus E, pretrained initialization | +7.20 | +4.20 to +10.20 |
+
+On 7×7 and 8×8 puzzles, mean solve rates for A through E were 59.11%, 60.33%, 53.67%, 62.56%, and 53.44%. For the 148 no-forced-move states, their top-1 accuracies were 86.71%, 85.59%, 81.31%, 86.49%, and 81.98%. C reached 98.72% total correct mass and concentrated 90.01% of that mass on its top correct move when there was a choice of correct actions. The corresponding conditional peak was 35.98% for B and 39.11% for D. D first reached 70% solves at updates 3,000, 4,000, and 3,000. B first reached that mark at 4,000 for all three seeds.
+
+Mean legacy v0.1 validation solve rates for A through E were 86.67%, 86.67%, 82.67%, 89.33%, and 78.67%. Frozen V1 solved 74.00%. Mean legacy top-1 accuracy improved in every condition overall. In the 8×8 slice, A and B had 97.50% and 98.06% top-1 accuracy, compared with 98.33% for frozen V1.
+
+The 13 new runs took 815.71 seconds in optimizer windows. Peak training allocation was 14.09 MiB, with 18.00 MiB reserved by PyTorch's CUDA allocator. All 141 original artifact hashes matched after analysis.
+
+The selected checkpoint is `experiments/phase6c/v2_d_seed42/checkpoints/last.pt` at update 4,500. It solved 360/500 validation puzzles. `experiments/phase6c/candidate.json` records its checkpoint and tensor hashes. The offline `experiments/phase6c/research_comparison.html` includes the learning curves, challenge slices, first-error depth and ranks, and per-run resource measurements. Phase 6D is pending.

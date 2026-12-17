@@ -1,6 +1,7 @@
 """Fixed validation observations, challenge slices, and paired greedy outcomes."""
 
 from collections import Counter
+from math import exp
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
@@ -68,9 +69,12 @@ def rollout_summary(paths: list[dict]) -> dict:
 class FineValidation:
     """Report state-level and puzzle-level results using the existing evaluation engine."""
 
-    def __init__(self, root: Path, fingerprint: str, *, challenge: bool = True) -> None:
+    def __init__(
+        self, root: Path, fingerprint: str, *, challenge: bool = True, research: bool = False
+    ) -> None:
         loader = checked_split(root, "validation", fingerprint)
         self.engine = Validation(loader, puzzle_info(root, "validation"))
+        self.research = research
         self.reference = {
             p["puzzle_index"]: set(p["audit"]["solution_action_ids"])
             for p in read_puzzles(root / "puzzles.jsonl")
@@ -92,13 +96,15 @@ class FineValidation:
                         self.puzzle_groups[name].update(batch["puzzle_index"][mask].tolist())
         self.sizes = sorted({puzzle.size for puzzle in self.engine.puzzles.values()})
 
-    def evaluate(self, model: nn.Module, device: str) -> tuple[dict, dict]:
+    def evaluate(
+        self, model: nn.Module, device: str, *, rank_errors: bool = False
+    ) -> tuple[dict, dict]:
         """Keep reference solutions out of rollout selection, then label errors offline."""
         started = perf_counter()
-        metrics, accuracy = self.engine.evaluate_with_puzzles(model, device)
+        metrics, accuracy = self.engine.evaluate_with_puzzles(model, device, research=self.research)
         state_seconds = perf_counter() - started
         started = perf_counter()
-        paths = self.engine.rollout_paths(model, device, batch_size=64)
+        paths = self.engine.rollout_paths(model, device, batch_size=64, record_logits=rank_errors)
         for index, path in paths.items():
             path["first_error_depth"] = next(
                 (
@@ -108,6 +114,13 @@ class FineValidation:
                 ),
                 None,
             )
+            if rank_errors:
+                decisions = path.pop("decision_logits")
+                depth = path["first_error_depth"]
+                if depth is not None:
+                    path["first_error_ranking"] = first_error_ranking(
+                        decisions[depth], self.reference[index], path["actions"][depth]
+                    )
         result = {
             "states": metrics,
             "rollout": rollout_summary(list(paths.values())),
@@ -130,3 +143,29 @@ class FineValidation:
             for index, puzzle in self.engine.puzzles.items()
         }
         return result, details
+
+
+def first_error_ranking(
+    legal_logits: list[tuple[int, float]], correct: set[int], action: int
+) -> dict:
+    """Rank remaining correct alternatives offline after the autonomous selection."""
+    ranked = sorted(legal_logits, key=lambda item: (-item[1], item[0]))
+    if ranked[0][0] != action or action in correct:
+        raise ValueError("Expected a recorded greedy first error")
+    best = [
+        (index + 1, cell, logit) for index, (cell, logit) in enumerate(ranked) if cell in correct
+    ]
+    if not best:
+        raise ValueError("A first-error state must retain at least one correct legal move")
+    shift = ranked[0][1]
+    normalizer = sum(exp(logit - shift) for _, logit in ranked)
+    return {
+        "selected": action,
+        "selected_probability": 1 / normalizer,
+        "correct_alternatives": [
+            {"rank": rank, "action": cell, "probability": exp(logit - shift) / normalizer}
+            for rank, cell, logit in best
+        ],
+        "best_correct_rank": best[0][0],
+        "best_correct_logit_gap": shift - best[0][2],
+    }

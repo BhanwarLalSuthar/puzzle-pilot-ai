@@ -101,6 +101,63 @@ def masked_soft_target_cross_entropy(
     )
 
 
+def masked_set_nll(
+    logits: Tensor,
+    legal_action_mask: Tensor,
+    correct_action_mask: Tensor,
+    reduction: Reduction = "mean",
+    *,
+    validate: bool = True,
+) -> Tensor:
+    """Return the negative log of total probability assigned to the correct set."""
+    legal, correct = legal_action_mask, correct_action_mask
+    masked = mask_logits(logits, legal)
+    if not logits.shape[0] or correct.shape != legal.shape or correct.device != legal.device:
+        raise ValueError("Expected nonempty matching logits and masks on the same device")
+    if correct.dtype != torch.bool:
+        raise TypeError("Correct-action mask must be boolean")
+    if validate:
+        _require(
+            [
+                (torch.isfinite(logits).all(), "Raw logits must be finite"),
+                (legal.any(1).all(), "Each sample needs at least one legal action"),
+                (correct.any(1).all(), "Each sample needs at least one correct action"),
+                ((~correct | legal).all(), "Correct actions must be a subset of legal actions"),
+            ]
+        )
+    # Subtract one common reference before taking the difference. This retains
+    # small differences even when both log-partition functions have a large offset.
+    centered = masked - masked.detach().amax(dim=1, keepdim=True)
+    rows = centered.logsumexp(1) - centered.masked_fill(~correct, -torch.inf).logsumexp(1)
+    return _reduce(rows, reduction)
+
+
+def masked_hybrid_loss(
+    logits: Tensor,
+    legal_action_mask: Tensor,
+    correct_action_mask: Tensor,
+    target_distribution: Tensor,
+    reduction: Reduction = "mean",
+    *,
+    alpha: float = 0.5,
+    validate: bool = True,
+) -> Tensor:
+    """Interpolate between uniform-target cross-entropy and correct-set NLL."""
+    if not 0 <= alpha <= 1:
+        raise ValueError("alpha must be in [0, 1]")
+    set_rows = masked_set_nll(
+        logits, legal_action_mask, correct_action_mask, "none", validate=validate
+    )
+    if alpha == 0:
+        return _reduce(set_rows, reduction)
+    ce = _masked_cross_entropy_rows(
+        logits, legal_action_mask, target_distribution, validate=validate
+    )
+    if alpha == 1:
+        return _reduce(ce, reduction)
+    return _reduce(alpha * ce + (1 - alpha) * set_rows, reduction)
+
+
 def target_entropy(
     target_distribution: Tensor,
     reduction: Reduction = "mean",

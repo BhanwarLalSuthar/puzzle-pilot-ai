@@ -24,7 +24,7 @@ from puzzle_pilot.models import greedy_action
 
 from .config import SupervisedConfig
 from .experiment_config import ExperimentConfig
-from .losses import masked_soft_target_cross_entropy
+from .losses import masked_set_nll, masked_soft_target_cross_entropy
 from .metrics import decision_slices, summarize_metric_sums
 from .steps import _metric_sums, train_step
 
@@ -163,15 +163,20 @@ class Validation:
         return self._evaluate(model, device, per_puzzle=False)[0]
 
     @torch.inference_mode()
-    def evaluate_with_puzzles(self, model: nn.Module, device: str) -> tuple[dict, dict]:
+    def evaluate_with_puzzles(
+        self, model: nn.Module, device: str, *, research: bool = False
+    ) -> tuple[dict, dict]:
         """Return the same sample-weighted metrics and per-puzzle action accuracy."""
-        return self._evaluate(model, device, per_puzzle=True)
+        return self._evaluate(model, device, per_puzzle=True, research=research)
 
-    def _evaluate(self, model: nn.Module, device: str, *, per_puzzle: bool) -> tuple[dict, dict]:
+    def _evaluate(
+        self, model: nn.Module, device: str, *, per_puzzle: bool, research: bool = False
+    ) -> tuple[dict, dict]:
         model.eval()
         totals = None
         puzzle_totals = []
         puzzle_ids = []
+        research_totals = None
         for batch, slices in self.batches:
             batch = transfer_batch(batch, device)
             logits = model(batch["features"])
@@ -184,6 +189,9 @@ class Validation:
             )
             local_ids = tuple(dict.fromkeys(batch["puzzle_index"].tolist())) if per_puzzle else ()
             local = {f"puzzle_{index}": batch["puzzle_index"] == index for index in local_ids}
+            if research:
+                legal, correct = batch["legal_action_mask"], batch["correct_action_mask"]
+                slices = slices | {"multiple_correct": correct.sum(1) > 1}
             names, sums = _metric_sums(logits, batch, rows, slices | local)
             if per_puzzle:
                 # The sample count and top-1 numerator are sufficient for paired accuracy.
@@ -191,6 +199,29 @@ class Validation:
                 puzzle_ids.extend(local_ids)
                 sums = sums[: -len(local_ids)]
                 names = names[: -len(local_ids)]
+            if research:
+                masks = {
+                    "all": torch.ones_like(correct[:, 0]),
+                    "mixed_choice": (legal & ~correct).any(1),
+                    **slices,
+                    "empty": batch["placed_queen_count"] == 0,
+                }
+                groups = torch.stack([masks[k].to(logits.device) for k in names])
+                conditional = logits.masked_fill(~correct, -torch.inf).softmax(1)
+                values = torch.stack(
+                    (
+                        masked_set_nll(logits, legal, correct, "none", validate=False),
+                        conditional.max(1).values,
+                        -torch.special.xlogy(conditional, conditional).sum(1),
+                    ),
+                    dim=1,
+                )
+                aggregate = (
+                    values[None].masked_fill(~groups[:, :, None], 0).sum(1, dtype=torch.float64)
+                )
+                research_totals = (
+                    aggregate if research_totals is None else research_totals + aggregate
+                )
             if totals is None:
                 totals = sums
                 finite = torch.isfinite(logits).all()
@@ -207,7 +238,19 @@ class Validation:
             ):
                 by_puzzle[index][0] += int(count)
                 by_puzzle[index][1] += int(hits)
-        return _serialize((names, totals)), dict(by_puzzle)
+        metrics = _serialize((names, totals))
+        if research:
+            if not bool(torch.isfinite(research_totals).all()):
+                raise FloatingPointError("Nonfinite set-based validation metrics")
+            for name, values in zip(names, research_totals.tolist(), strict=True):
+                count = metrics[name]["samples"]
+                for key, total in zip(
+                    ("set_nll", "correct_conditional_peak", "correct_conditional_entropy"),
+                    values,
+                    strict=True,
+                ):
+                    metrics[name][key] = total / count if count else None
+        return metrics, dict(by_puzzle)
 
     @torch.inference_mode()
     def rollout(self, model: nn.Module, device: str) -> dict:
@@ -232,7 +275,12 @@ class Validation:
 
     @torch.inference_mode()
     def rollout_paths(
-        self, model: nn.Module, device: str, *, batch_size: int | None = None
+        self,
+        model: nn.Module,
+        device: str,
+        *,
+        batch_size: int | None = None,
+        record_logits: bool = False,
     ) -> dict:
         """Save actual autonomous placements, with no reference solutions in the policy."""
         model.eval()
@@ -241,6 +289,8 @@ class Validation:
         for index, puzzle in self.puzzles.items():
             by_size[puzzle.size].append((index, PuzzleBoard(puzzle.regions)))
             paths[index] = {"actions": []}
+            if record_logits:
+                paths[index]["decision_logits"] = []
         for size, group in sorted(by_size.items()):
             step = batch_size or len(group)
             for offset in range(0, len(group), step):
@@ -252,9 +302,16 @@ class Validation:
                     if not bool(torch.isfinite(logits).all()):
                         raise FloatingPointError("Nonfinite rollout logits")
                     actions = greedy_action(logits, torch.from_numpy(legal).to(device)).tolist()
+                    raw = logits.tolist() if record_logits else None
                     live = []
-                    for (index, board), mask, action in zip(active, legal, actions, strict=True):
+                    for row, ((index, board), mask, action) in enumerate(
+                        zip(active, legal, actions, strict=True)
+                    ):
                         trace = paths[index]
+                        if record_logits:
+                            trace["decision_logits"].append(
+                                [(i, raw[row][i]) for i in np.flatnonzero(mask).tolist()]
+                            )
                         invalid = not (0 <= action < len(mask) and mask[action])
                         if not invalid:
                             board.place_queen(*decode_action(action, size))

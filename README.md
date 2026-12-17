@@ -218,6 +218,20 @@ Open `experiments/phase6b/fine_tuning_comparison.html` directly from disk for th
 
 At 4,500 updates, V2-A solved **350/500** and V2-B solved **352/500**, compared with **201/500** for frozen V1. The paired V2-B minus V2-A difference was **+0.40 points** with a **95% interval of −3.40 to +4.20 points**. Both fine-tuned models improved on this validation set. The run did not establish an incremental solve-rate advantage from adding the policy-only states. [Protocol and measured results](docs/architecture.md#controlled-full-network-fine-tuning-phase-6b)
 
+## Run the multi-seed research matrix
+
+Phase 6C uses seeds 42, 43, and 44. Conditions A and B repeat the stratified and combined-data comparison. C uses set NLL on the combined data, D uses an equal mixture of set NLL and the original cross-entropy, and E uses a fresh initialization with cross-entropy. Each run has 4,500 updates, batch size 32, and the same optimizer settings. Within each seed, B through E receive the identical ordered batches. Validated seed-42 A and B artifacts can be reused from Phase 6B.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_research_matrix.py
+.\.venv\Scripts\python.exe scripts/analyze_research_matrix.py
+.\.venv\Scripts\python.exe scripts/generate_research_report.py
+```
+
+The matrix command resumes from committed validation windows and skips compatible finished runs. Open `experiments/phase6c/research_comparison.html` directly for the per-seed learning curves and matched comparisons. `experiments/phase6c/candidate.json` pins the representative checkpoint for Phase 6D. Candidate selection uses the mean final v1.0 validation solve rate and breaks ties with mean KL. Seed 42 represents the selected condition. The reserved v1.0 benchmark remains set aside for independent testing.
+
+The completed matrix includes 13 new CUDA runs and two compatible Phase 6B runs. Hybrid D led with **72.53% mean validation solves**, followed by cross-entropy B at **70.20%**. The paired D minus B difference was **+2.33 percentage points** with a **95% puzzle-bootstrap interval of +0.47 to +4.27**. The final D seed-42 checkpoint solved **360/500** and is pinned for Phase 6D. [Protocol and measured results](docs/architecture.md#multi-seed-objective-and-initialization-ablations-phase-6c)
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -235,7 +249,8 @@ At 4,500 updates, V2-A solved **350/500** and V2-B solved **352/500**, compared 
 | 5C | Independent evaluation, paired uncertainty, failure analysis, and replay | Complete, awaiting review |
 | 6A | Generation benchmark, verified development dataset, expert-corrected collection, and reserved benchmark | Complete, awaiting review |
 | 6B | Controlled full-network fine-tuning and paired comparison | Complete, awaiting review |
-| 6C | Follow-up fine-tuning and curriculum experiments | Pending |
+| 6C | Multi-seed loss and initialization ablations, research report, and candidate selection | Complete, awaiting review |
+| 6D | Independent evaluation of the selected candidate | Pending |
 | 7 | Reinforcement learning | Planned |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
