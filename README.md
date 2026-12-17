@@ -228,9 +228,31 @@ Phase 6C uses seeds 42, 43, and 44. Conditions A and B repeat the stratified and
 .\.venv\Scripts\python.exe scripts/generate_research_report.py
 ```
 
-The matrix command resumes from committed validation windows and skips compatible finished runs. Open `experiments/phase6c/research_comparison.html` directly for the per-seed learning curves and matched comparisons. `experiments/phase6c/candidate.json` pins the representative checkpoint for Phase 6D. Candidate selection uses the mean final v1.0 validation solve rate and breaks ties with mean KL. Seed 42 represents the selected condition. The reserved v1.0 benchmark remains set aside for independent testing.
+The matrix command resumes from committed validation windows and skips compatible finished runs. Open `experiments/phase6c/research_comparison.html` directly for the per-seed learning curves and matched comparisons. `experiments/phase6c/candidate.json` pins the representative checkpoint for Phase 6D. Candidate selection uses the mean final v1.0 validation solve rate and breaks ties with mean KL. Seed 42 represents the selected condition.
 
 The completed matrix includes 13 new CUDA runs and two compatible Phase 6B runs. Hybrid D led with **72.53% mean validation solves**, followed by cross-entropy B at **70.20%**. The paired D minus B difference was **+2.33 percentage points** with a **95% puzzle-bootstrap interval of +0.47 to +4.27**. The final D seed-42 checkpoint solved **360/500** and is pinned for Phase 6D. [Protocol and measured results](docs/architecture.md#multi-seed-objective-and-initialization-ablations-phase-6c)
+
+## Independent final supervised evaluation
+
+Phase 6D uses the pinned V2-D checkpoint and the reserved v1.0 test benchmark. The capture command freezes the protocol and reproduces the archived validation results before recording held-out predictions. Completed captures are reused. The analysis and report can be regenerated from the saved logits, episode traces, and trial outcomes.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/evaluate_supervised_final.py --validate-only
+.\.venv\Scripts\python.exe scripts/evaluate_supervised_final.py
+.\.venv\Scripts\python.exe scripts/analyze_supervised_final.py
+```
+
+Open `experiments/phase6d/supervised_final_report.html` locally for matched results, confidence and failure diagnostics, and synchronized V1 and V2-D replays. Use `--stage analysis`, `--stage export`, or `--stage report` with the analysis script to rerun an individual stage.
+
+The portable model lives in `artifacts/puzzlepilot_v2_d/`. Pass a JSON file containing a square region matrix or an object with `regions` and an optional `placed` list of zero-based row-major action IDs.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/predict_puzzle.py puzzle.json --device cpu
+```
+
+V2-D solved **348/500 test puzzles (69.60%)** and reached **98.60% top-1** across 6,000 test states. It led forced-move-first by **12.80 percentage points** (paired 95% interval **+8.25 to +17.36**). The preselected V2-D checkpoint remains the final supervised model. [Evaluation protocol and results](docs/architecture.md#independent-final-supervised-evaluation-phase-6d)
+
+The v1.0 test benchmark has been used for final evaluation. Use train and validation for future development and keep its test failures out of future training. The [RL benchmark configuration](configs/datasets/v1.1_rl_benchmark.json) defines a fresh benchmark for later independent evaluation.
 
 ## Roadmap
 
@@ -250,8 +272,8 @@ The completed matrix includes 13 new CUDA runs and two compatible Phase 6B runs.
 | 6A | Generation benchmark, verified development dataset, expert-corrected collection, and reserved benchmark | Complete, awaiting review |
 | 6B | Controlled full-network fine-tuning and paired comparison | Complete, awaiting review |
 | 6C | Multi-seed loss and initialization ablations, research report, and candidate selection | Complete, awaiting review |
-| 6D | Independent evaluation of the selected candidate | Pending |
-| 7 | Reinforcement learning | Planned |
+| 6D | Independent final supervised evaluation, portable inference export, and RL benchmark configuration | Complete, awaiting review |
+| 7 | Reinforcement learning | Pending |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |

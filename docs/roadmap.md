@@ -16,8 +16,8 @@
 | 6A | Generation benchmark, independent split inventory, expert-corrected states, and quality report | Complete, awaiting review |
 | 6B | Matched full-network fine-tuning, paired validation, and legacy regression | Complete, awaiting review |
 | 6C | Multi-seed loss and initialization ablations, research report, and checkpoint selection | Complete, awaiting review |
-| 6D | Independent evaluation of the selected checkpoint on the reserved v1.0 benchmark | Pending |
-| 7 | Reinforcement learning | Planned |
+| 6D | Independent v1.0 evaluation, portable inference model, and future benchmark configuration | Complete, awaiting review |
+| 7 | Reinforcement learning | Pending |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |

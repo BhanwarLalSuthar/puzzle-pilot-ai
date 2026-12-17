@@ -1,12 +1,6 @@
 """Standalone evaluation charts and recorded-replay interface."""
 
-HTML = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PuzzlePilot AI | Held-out evaluation</title>
-<style>
+REPLAY_STYLES = """
 :root{color-scheme:dark;--bg:#10141c;--panel:#171e2a;--edge:#354257;--ink:#ecf3fb;
 --muted:#a6b7ca;--cyan:#69d6cd;--blue:#80afff;--warn:#ff9b83;--accent:#b8a8f7}
 *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);
@@ -49,7 +43,74 @@ gap:8px;align-items:center;margin-top:8px}.interval-row svg{display:block;width:
 @media(max-width:800px){main{padding:20px}.replay,.charts{grid-template-columns:1fr}}
 @media(max-width:430px){main{padding:13px}.bar-row{grid-template-columns:103px 1fr 50px}
 .controls label{display:grid;gap:3px}.panel,.card{padding:11px}}
-</style>
+"""
+
+REPLAY_DRAWING = """
+const palette=["#315c85","#673f70","#2d675c","#80523d","#7a3f5a","#465686","#696235","#386678"];
+function queen(board,x,y,w){
+  const shape="M 1 3 L 7 8 L 12 1 L 17 8 L 23 3 L 20 16 L 4 16 Z M 4 20 H 20";
+  const mark=svg(board,"g",{transform:"translate("+(x+.24*w)+" "+(y+.25*w)+") scale("+w/46+")",
+    class:"queen"});
+  svg(mark,"path",{d:shape,fill:"#f8fafc",stroke:"#111827","stroke-width":1.15,
+    "stroke-linejoin":"round","stroke-linecap":"round"});
+}
+function coordinate(action,size){
+  return action===null?"—":"R"+(Math.floor(action/size)+1)+" C"+(action%size+1)+" · ID "+action;
+}
+function drawReplayBoard(board,t,step,options){
+  const n=t.size,w=384/n,offset=30,m=t.steps[step],first=t.first_error,selected=m.selected;
+  const bad=options.highlight&&first&&step>=first.depth;
+  const solution=options.solution?new Set(t.reference):new Set();
+  const legal=new Set(m.legal), placed=new Set(m.placed);
+  board.setAttribute("aria-label","Replay state "+step+" of "+(t.steps.length-1)+", "+m.status);
+  for(let i=0;i<n;i++){
+    svg(board,"text",{x:offset+(i+.5)*w,y:20,class:"coordinate","text-anchor":"middle"},i+1);
+    svg(board,"text",{x:18,y:offset+(i+.55)*w,class:"coordinate","text-anchor":"middle"},i+1);
+  }
+  for(let row=0;row<n;row++)for(let col=0;col<n;col++){
+    const a=row*n+col,x=offset+col*w,y=offset+row*w,region=t.regions[row][col];
+    const cell=svg(board,"g",{"data-action":a});
+    svg(cell,"rect",{x,y,width:w,height:w,fill:palette[region%palette.length],
+      stroke:"#bbc9db","stroke-opacity":.25,"stroke-width":.7});
+    const prob=m.probabilities&&m.probabilities[a];
+    if(options.heat&&prob>0){
+      svg(cell,"rect",{x:x+1,y:y+1,width:w-2,height:w-2,fill:"#20b6b3",
+        opacity:.18+.82*Math.sqrt(prob),class:"heat"});
+      svg(cell,"text",{x:x+w/2,y:y+w*.60,"text-anchor":"middle"},(prob*100).toFixed(0)+"%");
+    }
+    if(options.legal&&legal.has(a)){
+      svg(cell,"circle",{cx:x+7,cy:y+7,r:2.5,fill:"#e8f9ff",class:"legal"});
+    }
+    if(solution.has(a)){
+      svg(cell,"rect",{x:x+4,y:y+4,width:w-8,height:w-8,rx:4,fill:"none",
+        stroke:"#ffdc75","stroke-dasharray":"5 3","stroke-width":2,class:"reference"});
+    }
+    if(placed.has(a))queen(cell,x,y,w);
+    if(a===selected||(bad&&a===first.selected)){
+      svg(cell,"rect",{x:x+2,y:y+2,width:w-4,height:w-4,rx:4,fill:"none",
+        stroke:bad&&a===first.selected?"#ff9b83":"#aeeeff","stroke-width":3,
+        class:bad&&a===first.selected?"first-error":"selected"});
+    }
+    svg(cell,"title",{},coordinate(a,n)+(prob!=null?" · "+pct(prob):""));
+  }
+  for(let row=0;row<n;row++)for(let col=0;col<n;col++){
+    const x=offset+col*w,y=offset+row*w,region=t.regions[row][col];
+    if(row>0&&t.regions[row-1][col]!==region)
+      svg(board,"line",{x1:x,x2:x+w,y1:y,y2:y,stroke:"#eef3f9","stroke-width":2});
+    if(col>0&&t.regions[row][col-1]!==region)
+      svg(board,"line",{x1:x,x2:x,y1:y,y2:y+w,stroke:"#eef3f9","stroke-width":2});
+  }
+  svg(board,"rect",{x:offset,y:offset,width:384,height:384,fill:"none",stroke:"#eef3f9"});
+}
+"""
+
+HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PuzzlePilot AI | Held-out evaluation</title>
+<style>__REPLAY_STYLES__</style>
 </head>
 <body>
 <main>
@@ -225,7 +286,7 @@ for(const [label,estimate,range] of [
   ["Correct mass · puzzle bootstrap",s.correct_mass,intervals.groups.all.correct_mass.ci95]
 ]) add(bounds.plot,"div",label+" · "+pct(estimate)+" · "+ci(range));
 
-const palette=["#315c85","#673f70","#2d675c","#80523d","#7a3f5a","#465686","#696235","#386678"];
+__REPLAY_DRAWING__
 const registry=Object.entries(replays).map(([id,trace],i)=>[id,trace,i+1]);
 const sizeSelect=get("size"), puzzleSelect=get("puzzle"), outcome=get("outcome");
 [...new Set(registry.map(([,t])=>t.size))].sort((a,b)=>a-b).forEach(n=>{
@@ -251,16 +312,6 @@ function filter(){
   current=replays[puzzleSelect.value]||null;
   render();
 }
-function queen(board,x,y,w){
-  const shape="M 1 3 L 7 8 L 12 1 L 17 8 L 23 3 L 20 16 L 4 16 Z M 4 20 H 20";
-  const mark=svg(board,"g",{transform:"translate("+(x+.24*w)+" "+(y+.25*w)+") scale("+w/46+")",
-    class:"queen"});
-  svg(mark,"path",{d:shape,fill:"#f8fafc",stroke:"#111827","stroke-width":1.15,
-    "stroke-linejoin":"round","stroke-linecap":"round"});
-}
-function coordinate(action,size){
-  return action===null?"—":"R"+(Math.floor(action/size)+1)+" C"+(action%size+1)+" · ID "+action;
-}
 function render(){
   const board=get("board"), info=get("step-info");
   board.replaceChildren();info.replaceChildren();
@@ -273,51 +324,14 @@ function render(){
   if(!current){
     get("episode").textContent="No puzzles match these filters";get("error").textContent="";return;
   }
-  const t=current,n=t.size,w=384/n,offset=30,m=t.steps[step],first=t.first_error;
+  const t=current,n=t.size,m=t.steps[step],first=t.first_error;
   const selected=m.selected, failed=t.status!=="SOLVED";
   const bad=get("highlight").checked&&first&&step>=first.depth;
-  const solution=get("solution").checked?new Set(t.reference):new Set();
-  const legal=new Set(m.legal), placed=new Set(m.placed);
   get("episode").textContent=(failed?"Dead end":"Solved")+" · "+n+" × "+n+" · "+t.moves+" moves";
-  board.setAttribute("aria-label","Replay state "+step+" of "+(t.steps.length-1)+", "+m.status);
-  for(let i=0;i<n;i++){
-    svg(board,"text",{x:offset+(i+.5)*w,y:20,class:"coordinate","text-anchor":"middle"},i+1);
-    svg(board,"text",{x:18,y:offset+(i+.55)*w,class:"coordinate","text-anchor":"middle"},i+1);
-  }
-  for(let row=0;row<n;row++)for(let col=0;col<n;col++){
-    const a=row*n+col,x=offset+col*w,y=offset+row*w,region=t.regions[row][col];
-    const cell=svg(board,"g",{"data-action":a});
-    svg(cell,"rect",{x,y,width:w,height:w,fill:palette[region%palette.length],
-      stroke:"#bbc9db","stroke-opacity":.25,"stroke-width":.7});
-    const prob=m.probabilities&&m.probabilities[a];
-    if(get("heat").checked&&prob>0){
-      svg(cell,"rect",{x:x+1,y:y+1,width:w-2,height:w-2,fill:"#20b6b3",
-        opacity:.18+.82*Math.sqrt(prob),class:"heat"});
-      svg(cell,"text",{x:x+w/2,y:y+w*.60,"text-anchor":"middle"},(prob*100).toFixed(0)+"%");
-    }
-    if(get("legal").checked&&legal.has(a)){
-      svg(cell,"circle",{cx:x+7,cy:y+7,r:2.5,fill:"#e8f9ff",class:"legal"});
-    }
-    if(solution.has(a)){
-      svg(cell,"rect",{x:x+4,y:y+4,width:w-8,height:w-8,rx:4,fill:"none",
-        stroke:"#ffdc75","stroke-dasharray":"5 3","stroke-width":2,class:"reference"});
-    }
-    if(placed.has(a))queen(cell,x,y,w);
-    if(a===selected||(bad&&a===first.selected)){
-      svg(cell,"rect",{x:x+2,y:y+2,width:w-4,height:w-4,rx:4,fill:"none",
-        stroke:bad&&a===first.selected?"#ff9b83":"#aeeeff","stroke-width":3,
-        class:bad&&a===first.selected?"first-error":"selected"});
-    }
-    svg(cell,"title",{},coordinate(a,n)+(prob!=null?" · "+pct(prob):""));
-  }
-  for(let row=0;row<n;row++)for(let col=0;col<n;col++){
-    const x=offset+col*w,y=offset+row*w,region=t.regions[row][col];
-    if(row>0&&t.regions[row-1][col]!==region)
-      svg(board,"line",{x1:x,x2:x+w,y1:y,y2:y,stroke:"#eef3f9","stroke-width":2});
-    if(col>0&&t.regions[row][col-1]!==region)
-      svg(board,"line",{x1:x,x2:x,y1:y,y2:y+w,stroke:"#eef3f9","stroke-width":2});
-  }
-  svg(board,"rect",{x:offset,y:offset,width:384,height:384,fill:"none",stroke:"#eef3f9"});
+  drawReplayBoard(board,t,step,{
+    heat:get("heat").checked,legal:get("legal").checked,
+    solution:get("solution").checked,highlight:get("highlight").checked
+  });
   for(const [label,value] of [
     ["State",(step+1)+" / "+t.steps.length],["Queens placed",m.placed.length],
     ["Board status",m.status.replaceAll("_"," ").toLowerCase()],
@@ -355,4 +369,4 @@ filter();
 </script>
 </body>
 </html>
-"""
+""".replace("__REPLAY_STYLES__", REPLAY_STYLES).replace("__REPLAY_DRAWING__", REPLAY_DRAWING)

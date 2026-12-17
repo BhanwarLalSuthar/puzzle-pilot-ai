@@ -28,6 +28,7 @@ logs/*
 !logs/.gitkeep
 experiments/*
 !experiments/.gitkeep
+artifacts/puzzlepilot_v2_d/
 *.pt
 *.pth
 *.ckpt

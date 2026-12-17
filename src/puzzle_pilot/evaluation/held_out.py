@@ -13,10 +13,12 @@ import torch
 from torch import nn
 
 from puzzle_pilot.data.loaders import LoaderConfig, make_loader
+from puzzle_pilot.data.phase6_quality import challenge_flags
 from puzzle_pilot.data.splitting import derive_seed
 from puzzle_pilot.data.storage import read_puzzles
 from puzzle_pilot.environment import GameStatus, PuzzleBoard
 from puzzle_pilot.models import greedy_action
+from puzzle_pilot.training.losses import masked_set_nll
 from puzzle_pilot.training.metrics import decision_slices, merge_metrics, policy_metrics
 
 from .baselines import Baseline, Observation, action_support, choose_action, rollout
@@ -148,6 +150,9 @@ def score_states(
     puzzles: Mapping[int, PublicPuzzle],
     *,
     baselines: bool = True,
+    baseline_policies: tuple[Baseline, ...] = tuple(Baseline),
+    challenge_metadata: Mapping[int, dict] | None = None,
+    search_threshold: int | None = None,
 ) -> tuple[dict, list[dict], dict]:
     """Join recorded scores to labels by state ID and aggregate at puzzle and group level."""
     grouped = defaultdict(list)
@@ -180,6 +185,7 @@ def score_states(
     sizes = sorted({p.size for p in puzzles.values()})
     results = defaultdict(dict)
     score_groups = defaultdict(lambda: defaultdict(list))
+    set_groups = defaultdict(lambda: defaultdict(list))
     distribution = []
     for index, records in grouped.items():
         puzzle = puzzles[index]
@@ -197,12 +203,43 @@ def score_states(
         slices.update({f"size_{n}": size == n for n in sizes})
         slices.update({f"depth_{n}": depth == n for n in range(max(sizes))})
         slices.update({f"remaining_{n}": size - depth == n for n in range(1, max(sizes) + 1)})
+        if challenge_metadata is not None:
+            metadata = challenge_metadata[index]
+            flags = [
+                challenge_flags(
+                    size=puzzle.size,
+                    depth=int(depth[i]),
+                    singleton_count=metadata["singleton_regions"],
+                    singleton_available=bool(slices["singleton"][i]),
+                    forced_available=bool(slices["forced"][i]),
+                    legal_count=int(legal[i].sum()),
+                    correct_count=int(correct[i].sum()),
+                    nodes=metadata["solver_statistics"]["nodes_visited"],
+                    threshold=search_threshold,
+                )
+                for i in range(len(records))
+            ]
+            for group in (key for key in flags[0] if key != "mixed_choice"):
+                slices[group] = torch.tensor([row[group] for row in flags])
         for name, scores in predictions.items():
             logits = torch.tensor([scores[r["state_id"]] for r in records], dtype=torch.float32)
             groups = policy_metrics(
                 logits, legal, correct, batch["target_distribution"], slices=slices
             )
             results[name][puzzle.fingerprint] = {key: asdict(m) for key, m in groups.items()}
+            if challenge_metadata is not None:
+                set_rows = masked_set_nll(logits, legal, correct, "none")
+                masks = slices | {
+                    "all": torch.ones(len(records), dtype=torch.bool),
+                    "mixed_choice": (legal & ~correct).any(1),
+                }
+                for key, mask in masks.items():
+                    count = groups[key].samples
+                    total = set_rows[mask].sum(dtype=torch.float64).item()
+                    results[name][puzzle.fingerprint][key]["set_nll"] = (
+                        total / count if count else None
+                    )
+                    set_groups[name][key].append(total)
             for key, metrics in groups.items():
                 score_groups[name][key].append(metrics)
             if name == PRIMARY:
@@ -220,7 +257,7 @@ def score_states(
             }
             regions = np.asarray(puzzle.regions, dtype=np.intp)
             observations = [Observation(regions, permitted) for permitted in legal.numpy()]
-            for policy in Baseline:
+            for policy in baseline_policies:
                 expectation = [
                     expected_correctness(action_support(policy, obs), targets)
                     for obs, targets in zip(observations, correct.numpy(), strict=True)
@@ -230,6 +267,10 @@ def score_states(
         name: {key: asdict(merge_metrics(groups)) for key, groups in group.items()}
         for name, group in score_groups.items()
     }
+    for name, groups in set_groups.items():
+        for key, totals in groups.items():
+            row = neural[name][key]
+            row["set_nll"] = sum(totals) / row["samples"] if row["samples"] else None
     return dict(results), distribution, neural
 
 

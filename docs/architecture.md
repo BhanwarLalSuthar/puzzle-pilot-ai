@@ -485,4 +485,37 @@ Mean legacy v0.1 validation solve rates for A through E were 86.67%, 86.67%, 82.
 
 The 13 new runs took 815.71 seconds in optimizer windows. Peak training allocation was 14.09 MiB, with 18.00 MiB reserved by PyTorch's CUDA allocator. All 141 original artifact hashes matched after analysis.
 
-The selected checkpoint is `experiments/phase6c/v2_d_seed42/checkpoints/last.pt` at update 4,500. It solved 360/500 validation puzzles. `experiments/phase6c/candidate.json` records its checkpoint and tensor hashes. The offline `experiments/phase6c/research_comparison.html` includes the learning curves, challenge slices, first-error depth and ranks, and per-run resource measurements. Phase 6D is pending.
+The selected checkpoint is `experiments/phase6c/v2_d_seed42/checkpoints/last.pt` at update 4,500. It solved 360/500 validation puzzles. `experiments/phase6c/candidate.json` records its checkpoint and tensor hashes. The offline `experiments/phase6c/research_comparison.html` includes the learning curves, challenge slices, first-error depth and ranks, and per-run resource measurements.
+
+## Independent final supervised evaluation (Phase 6D)
+
+The evaluation locks V2-D seed 42 at the end of its fixed budget. Neural comparisons use frozen V1 epoch 2 and V2-B seed 42 at update 4,500. Forced-move-first, singleton-first and uniform random legal use 100 independent seeded trials per puzzle. The forced and singleton rules choose the first preferred action in row-major order when available and randomly choose a legal action otherwise.
+
+The capture gate verifies exact checkpoint and tensor hashes, the dataset manifest, and reproduced validation counts and action metrics. It reconstructs validation features and masks with the engine and replays a representative decision path twice per size and model. Each held-out state forward consumes only the feature tensor. Rollouts start with no queens and use only encoded boards, legal masking, and greedy action selection. The resulting traces are paired by canonical puzzle fingerprint. References are joined afterward to locate each first incorrect placement.
+
+Action metrics weight every state equally. For randomized policies, rollout rates first average all trials within each puzzle. The dataset-weighted solve rate then weights each puzzle equally. The macro solve rate weights each board size equally, reducing the influence of the larger 7×7 and 8×8 strata. The predefined primary comparison uses 10,000 deterministic whole-puzzle bootstrap draws stratified by board size. The V1 and V2-B comparisons and challenge slices provide secondary evidence.
+
+The multiclass Brier score is the sum of squared errors against the original uniform probability distribution on correct actions, averaged across states. A top-ranked move can be correct while receiving less than unit probability because other choices are also correct. The reliability table shows selected-action probability and observed correctness alongside a uniform-correct reference. Rollout confidence comparisons are descriptive and can compare states at unequal depths.
+
+The portable artifact contains CPU-resident FP32 tensors, architecture configuration, feature schema, model card, and file hashes. Its loader checks the manifest and uses PyTorch's tensor-only deserialization. Benchmarks separate device-resident forward time from feature encoding, transfer and masking. They use validation boards, 10 warmups and 40 timed repetitions for each device, size and batch size.
+
+V2-D solved 348 of 500 test puzzles (69.60%, Wilson 95% CI 65.43% to 73.47%) and reached 98.60% top-1 on 6,000 states. Validation measured 72.00% solves and 98.50% top-1. Correct mass went from 92.75% to 92.58%, and KL from 0.224508 to 0.234839. The largest size-specific solve decrease was 14.00 points at size 6. Size 8 improved by 6.00 points.
+
+| Policy | Dataset-weighted solve | Macro solve | Test top-1 |
+|---|---:|---:|---:|
+| Frozen V1 | 41.00% | 49.40% | 95.52% |
+| V2-B | 71.60% | 77.27% | 98.18% |
+| V2-D | 69.60% | 75.33% | 98.60% |
+| Forced-move-first | 56.80% | 54.37% | 98.38% |
+| Singleton-first | 9.46% | 10.99% | 90.57% |
+| Uniform random legal | 1.18% | 2.32% | 49.41% |
+
+The paired V2-D advantage over forced-move-first was 12.80 percentage points (95% puzzle-bootstrap interval 8.25 to 17.36). V2-D led frozen V1 by 28.60 points (23.60 to 33.60). The V2-D minus V2-B difference was −2.00 points (−5.00 to +1.00), with uncertainty in the direction of the difference. V2-D remains the checkpoint fixed before test.
+
+Among 152 V2-D failures, the highest-ranked correct move was second in 118 and among the top three in 132. The policy ignored an available forced move in 107 failures and an available singleton move in 46. The most frequent first-error depth was two queens placed (41 failures). The soft-target Brier score was 0.035307. Mean selected-action probability on the labeled states was 43.80% and empirical correctness was 98.60%. These quantities measure different properties of a policy with multiple correct actions.
+
+The portable model stores 1,207,556 bytes of FP32 parameters in a 1,215,238-byte archive. The original training checkpoint is 3,744,659 bytes. CPU and CUDA reloads each reproduced exact logits on 24 validation boards and matched masked probabilities and greedy actions. For an 8×8 board, median batch-one forward times were 0.972 ms on CPU and 2.314 ms on CUDA. At batch 128 the respective forward throughputs were 3,824 and 24,070 boards per second. These measurements describe this machine and timing setup.
+
+### Future independent RL benchmark
+
+Phase 6D consumed the v1.0 test benchmark. The `v1.1_rl_benchmark` configuration fixes independent generation, rollout and bootstrap seeds, the 40/60/100/150/150 size quotas, and the same per-size generation mixture. At generation time, build the exclusion set from the canonical fingerprints of every split of both earlier datasets and of future RL development boards. Verify uniqueness, record the exclusion-set hash and generator provenance, and publish the resulting manifest before opening any benchmark predictions. Compare a frozen RL policy to the exported V2-D policy using the same test puzzles and placement-only interface. Choose hyperparameters on development data and protect both used supervised benchmarks from future training and checkpoint selection.

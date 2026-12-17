@@ -97,3 +97,11 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Set NLL alone reached 98.91% top-1 accuracy on sampled validation states and solved 62.67% of full puzzles. The hybrid reached 98.60% top-1 and solved 72.53%. The different rankings make it important to choose a training objective using the rollout metric the project aims to improve.
 - The combined-data runs share the exact ordered batches within a seed. Separate model and sampling RNG streams let the scratch run change initialization while preserving training exposure. The pretrained run's advantage measures the effect at the shared budget and learning rate.
 - Each bootstrap draw retains all compared seed outcomes for a sampled puzzle. The resulting interval reflects puzzle variability for the trained models. The seed-specific differences and sample standard deviations describe the variability observed across three training seeds.
+
+## Phase 6D
+
+- Independent evaluation freezes the model, baselines and primary metric before any test predictions. A validation gate catches incompatible loading or preprocessing without spending the test benchmark on debugging.
+- Sampled-state accuracy and puzzle completion answer different questions. A legal action can make an otherwise valid puzzle unsolvable, and later steps can still be legal. A recorded policy path lets the expert label the first such error after decisions are complete.
+- A puzzle gives one randomized-policy solve probability estimated from its trials. Larger boards make up most of this dataset, so compare the dataset-weighted solve rate with the equal-size macro solve rate.
+- The largest policy probability describes mass on a selected action. With several equally valid choices, the uniform expert target assigns less than 100% mass to its selected action even though that action is correct.
+- A deployment artifact keeps weights and input metadata. Optimizer statistics, random-number state and training logs belong in the training checkpoint. Validate the portable model with both exact tensor fingerprints and same-device predictions.

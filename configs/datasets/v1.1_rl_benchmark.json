@@ -1,0 +1,36 @@
+{
+  "dataset_version": "v1.1_rl_benchmark",
+  "output_directory": "datasets/v1.1_rl_benchmark",
+  "split": "test",
+  "generation_seed": 714293,
+  "generation_seed_rule": "derive_seed(generation_seed, v1.1_rl_benchmark, board_size, mode)",
+  "counts_by_size": {"4": 40, "5": 60, "6": 100, "7": 150, "8": 150},
+  "mixture_percent_by_size": {
+    "4": {"standard": 100},
+    "5": {"standard": 40, "mutation": 40, "delay_20": 20},
+    "6": {"mutation": 45, "delay_20": 30, "delay_40": 25},
+    "7": {"mutation": 35, "delay_30": 50, "delayed": 15},
+    "8": {"mutation": 40, "delay_40": 45, "delayed": 15}
+  },
+  "max_attempts_per_size_and_mode": 35000,
+  "max_seconds_per_size_and_mode": 240,
+  "require_unique_solution": true,
+  "canonical_exclusion": {
+    "within_benchmark": true,
+    "all_splits_of": ["datasets/v0.1/puzzles.jsonl", "datasets/v1.0/puzzles.jsonl"],
+    "also_exclude_future_rl_training_and_validation": true
+  },
+  "evaluation": {
+    "primary_metric": "dataset-weighted complete-puzzle solve rate",
+    "primary_reference": "puzzlepilot_v2_d",
+    "secondary_metrics": ["equal-size macro solve rate", "dead-end rate", "invalid action rate", "placements"],
+    "deterministic_trials_per_puzzle": 1,
+    "stochastic_trials_per_puzzle": 100,
+    "rollout_seed": 714307,
+    "bootstrap_seed": 714311,
+    "resamples": 10000,
+    "confidence_level": 0.95,
+    "bootstrap_unit": "canonical puzzle, paired by identity and stratified by board size",
+    "actions": "observable placement-only engine actions, empty start, no solver assistance"
+  }
+}

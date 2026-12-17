@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 6C (multi-seed loss and initialization ablations) is complete and awaiting owner review.** Phase 6D is pending. The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 6D (independent final supervised evaluation) is complete and awaiting owner review.** Phase 7 is pending. The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -16,7 +16,7 @@ Generation uses local seeded randomness, bounded attempts, solver-verified count
 
 Feature schema 1 takes only observable board state. Keep solution targets, expert order, and identity metadata separate from model inputs. Verify uniqueness from an empty layout at the puzzle boundary and reuse that verification across states. Use oriented state identities for deduplication and canonical puzzle fingerprints for future split grouping.
 
-Split canonical puzzles before sampling and keep their states together. Treat built datasets as immutable local artifacts. The Phase 3B builder can expand a dataset while retaining its assignments with `--preserve-assignments`. Phase 6A uses `configs/datasets/phase6a_v1_0.json` and excludes all v0.1 identities. Keep expert-corrected provenance in training sidecars keyed by state ID. The v1.0 reserved benchmark has 500 puzzles and is set aside for independent final evaluation.
+Split canonical puzzles before sampling and keep their states together. Treat built datasets as immutable local artifacts. The Phase 3B builder can expand a dataset while retaining its assignments with `--preserve-assignments`. Phase 6A uses `configs/datasets/phase6a_v1_0.json` and excludes all v0.1 identities. Keep expert-corrected provenance in training sidecars keyed by state ID. Phase 6D consumed the 500-puzzle v1.0 test benchmark. Its failures are final evaluation evidence and are excluded from future training and model selection.
 
 Keep loader batches homogeneous in board size and move only the current batch to the target device. Use train and validation for exploratory label analysis and validation for full-puzzle baseline rollouts. Reserve test labels for final evaluation. Report both action correctness and completion rate, with size, depth, and singleton breakdowns where applicable.
 
@@ -28,9 +28,11 @@ The full experiment schedules and stops on sample-weighted validation KL. Track 
 
 Phase 5C used the v0.1 test labels once for independent evaluation of the frozen epoch-2 checkpoint. Keep those results as a historical benchmark. Use training and validation for future development, and reserve a new untouched benchmark for the next final evaluation. Pair results by puzzle and keep solution references outside policy inputs and recorded action selection.
 
-Phase 6B initializes each arm from the original V1 tensors with fresh optimizer state. Keep final-budget comparisons separate from best-checkpoint comparisons. Treat v0.1 validation as a secondary regression check and preserve the v1.0 reserved split for independent evaluation.
+Phase 6B initializes each arm from the original V1 tensors with fresh optimizer state. Keep final-budget comparisons separate from best-checkpoint comparisons. Treat v0.1 validation as a secondary regression check.
 
 Phase 6C matches the ordered batches across the combined-data conditions within each seed and reports puzzle uncertainty separately from seed variability. The predeclared validation rule selected the final V2-D seed-42 checkpoint for Phase 6D. Its identity and hashes are recorded in `experiments/phase6c/candidate.json`.
+
+Phase 6D records all held-out neural decisions before retrospective scoring, then publishes frozen inference weights separately from the original checkpoint. Regenerate statistics and the dashboard from saved observations. `configs/datasets/v1.1_rl_benchmark.json` defines the future independent RL benchmark with canonical exclusion of both prior datasets and future development boards. Its generation and evaluation remain pending.
 
 ## Hardware and resource limits
 
