@@ -664,3 +664,91 @@ Collection covered **86,016 timed transitions** across 18 cases using two 64-ste
 At size 8 and 32 slots, CPU profiling measured 22.07 ms of environment work, 17.89 ms of model inference, 1.22 ms of buffer copying, and 2.33 ms of critic boundary work per vector step. CUDA profiling measured 21.16, 6.57, 1.12, and 1.40 ms respectively, with 1.78 ms of transfers. The profiles come from separate short runs and the boundary timings include their own transfers. The default size-8 buffer occupies **10.34 MiB**. CUDA collection peaked at **72.57 MiB allocated** and **148.00 MiB reserved**, measured after the microbenchmarks on the same process.
 
 For the initial PPO baseline, use **32 CPU slots × 64 steps** and keep the existing count of 2,048 transitions per rollout. CPU collection led at 32 slots on all measured sizes. At 64 slots, CPU led on sizes 4 and 6, while CUDA led on size 8 at **1,178 transitions/s** versus **1,007**. Recheck those larger cases under matching sample budgets once PPO adds optimization and periodic replica synchronization.
+
+## Bounded PPO diagnostics (Phase 7D)
+
+The experiment starts from the Phase 7C pretrained actor with an untrained critic. The model, observable inputs and sparse rewards are unchanged. No expert action enters the reinforcement learning objective. All updates use 6×6 training geometry from v1.0. The two greedy checks use the same 100 validation indices.
+
+### From rewards to a policy gradient
+
+For a sampled move, the policy gradient weights the derivative of its log probability by its advantage. A positive advantage favors increasing its probability. A negative one favors decreasing it. The critic supplies a state-dependent baseline. The following estimates are detached from the gradient graph.
+
+```text
+δ[t] = reward[t] + γ (1 − terminated[t]) next_value[t] − old_value[t]
+c[t] = 1 − (terminated[t] OR truncated[t])
+A[T] = 0
+A[t] = δ[t] + γ λ c[t] A[t+1]
+target[t] = old_value[t] + A[t]
+```
+
+Expanding the last recurrence yields the sum of successive TD errors weighted by powers of γλ until a reset or horizon. At λ = 0 only the one-step residual remains. At λ = 1 the interior value terms cancel when each successor matches the next prediction. Adding back the starting value then recovers the discounted Monte Carlo return on a complete episode. A live horizon retains the final bootstrap. A time limit uses the true last board's value and cuts the trace before the next episode.
+
+With γ = 1, λ = 0.95, rewards [0, 0, 0, 1] and predictions [0.2, 0.4, 0.6, 0.8], the four residuals are 0.2. The raw advantages are [0.741975, 0.5705, 0.39, 0.2]. The targets are [0.941975, 0.9705, 0.99, 1]. The code computes targets first, then centers advantages across the entire rollout and divides by the population standard deviation plus 1e-8. Identical inputs yield exactly zero. Only the policy receives normalized advantages.
+
+### Clipping and monitoring
+
+```text
+d = log π_new(a|s,mask) − stored_log_π_behavior(a|s,mask)
+r = exp(d)
+L_policy = −mean(min(r A_normalized, clamp(r, 1−ε, 1+ε) A_normalized))
+L_value = mean((V_new − target)²)
+H = mean(−sum_legal π_new log π_new)
+L = L_policy + 0.5 L_value − 0.01 H
+```
+
+The lower of the two signed surrogates removes incentives for favorable moves past the clip point. For ε = 0.2, ratios [1.5, 0.5] give [2.4, 1.0] for advantage +2 and [−3.0, −1.6] for −2. Their negative mean is +0.3. A single legal action has zero entropy. Illegal actions have zero probability. The critic loss has no additional half factor. Optional value clipping uses the worse squared error between the raw prediction and the prediction limited to the old value ± ε. It was disabled throughout.
+
+The clip fraction counts ratios outside [0.8, 1.2]. Sampled approximate KL is the mean of `expm1(d) − d`, nonnegative by convexity. The signed mean of −d is also logged. Exact forward KL sums the frozen behavior probabilities times log probability differences over every legal action and averages over recorded states. These measures can differ because a sampled action represents only one draw. Explained variance is one minus the population variance of prediction errors divided by target variance. Constant targets give an undefined result recorded as null.
+
+After **every Adam step**, reevaluate that minibatch. Stop the remaining epochs for this rollout if the new sampled approximate KL **exceeds 0.02**. Keep the step. The threshold cannot guarantee a bound on divergence. A null threshold disables stopping. Minibatch means in JSON describe pre-step losses and gradients. The initial and final sections rescore all 2,048 states against frozen rollout targets.
+
+### Ownership and recovery
+
+The trainer synchronizes the CPU replica once before collection and checks the SHA-256 of model tensors. A single stochastic buffer belongs to one trainer and one version. Its action masks must match the observable legal plane. The trainer checks the initial log probabilities and predictions against stored CPU scores within 1e-4. It retains the measured CPU log probabilities as denominators. Replaying the frozen replica at collection width supplies the diagnostic categorical reference.
+
+Each seeded permutation visits every index once unless KL interrupts the epoch. The default is four epochs of 16 minibatches of 128. Adam uses learning rate 3e-5 and epsilon 1e-5. Nonfinite losses or gradient norms abort before the step. The joint gradient norm is clipped to 0.5. A completed cycle advances the counter and publishes the new tensor fingerprint. The next collection keeps unfinished boards and uses fresh actions. An interrupted trainer cannot publish a partial update checkpoint.
+
+`save_ppo` writes a new file atomically. `restore_ppo` uses tensor-safe loading, validates provenance, schema, reward contract, counters, model identity and Adam settings, then restores the model, Adam, Python, NumPy, PyTorch, sampling and shuffling streams. Reset-on-resume discards live boards and unfinished episode statistics. New per-slot streams derive from the original seed and completed cycle count. Independent restores agree on the small deterministic fixture. An uninterrupted run retains its live environments and can diverge from a resumed run.
+
+### Measured results
+
+Seed 42 used four CPU threads and FP32 CUDA optimization on the RTX A500 Laptop GPU. The first CPU/CUDA probability ratios ranged from 0.99999475 to 1.00000358. Maximum logit and value differences were 1.72e-5 and 3.35e-8. The first isolated rollout completed 348 episodes, with 270 successes and 78 failures. Raw advantage mean and population SD were 0.51615 and 0.70444. Normalized mean was 5.59e-9 and SD was 1.
+
+The first update stopped at step 26 on minibatch KL 0.020666. All 26 gradient norms exceeded the clip threshold, ranging from 8.268 to 14.504 with mean 11.740. The backbone, actor head and critic head moved by L2 norms 0.092462, 0.001560 and 0.036421. Fixed-rollout critic MSE fell from 0.76264 to 0.68062 as mean prediction rose from 0.01481 to 0.10170 toward target mean 0.53096. Explained variance remained near zero. Entropy fell from 1.18865 to 1.16519 nats. Final approximate KL was 0.01045, exact KL 0.00588 and clip fraction 8.25%.
+
+Four independent copies used the same first four shuffled minibatches. The initial shared actor and critic gradient cosine was −0.00669. The table gives first-step norms before clipping and outcomes after four steps against the same-device initial model.
+
+| Objective | Backbone | Actor head | Critic head | Exact KL | Greedy agreement | MSE |
+|---|---:|---:|---:|---:|---:|---:|
+| Policy only | 2.916 | 0.499 | 0 | 0.001087 | 94.09% | 0.76321 |
+| Critic with backbone | 0.168 | 0 | 21.101 | 0.000887 | 96.24% | 0.74615 |
+| Critic head only | 0 | 0 | 21.101 | 0 | 100% | 0.74964 |
+| Combined | 2.916 | 0.494 | 10.551 | 0.000919 | 94.43% | 0.74987 |
+
+Shared critic gradients moved the actor despite a nearly orthogonal initial gradient direction. Freezing the backbone preserved actor logits exactly. These measurements establish interaction but cannot attribute the validation change to one loss.
+
+The separate five-cycle experiment started fresh. Training outcomes count episodes finishing during each cycle. Some began under a previous policy. Entropy, KL and explained variance below use the final model for each cycle on its own fixed rollout.
+
+| Cycle | Solved | Mean return | Steps | Entropy | Approx KL | Exact KL | Explained variance |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 270/348 | 0.552 | 26 | 1.1652 | 0.01045 | 0.00588 | −0.00070 |
+| 2 | 270/350 | 0.543 | 64 | 1.1720 | 0.01515 | 0.01026 | 0.00282 |
+| 3 | 272/357 | 0.524 | 22 | 1.1410 | 0.01148 | 0.00549 | −0.00109 |
+| 4 | 262/360 | 0.456 | 26 | 1.1186 | 0.01689 | 0.00808 | 0.00149 |
+| 5 | 281/352 | 0.597 | 53 | 1.1399 | 0.01469 | 0.00990 | 0.00610 |
+
+Greedy validation fell from **86/100 to 81/100** after 191 updates on 10,240 transitions. Five solves were lost and none gained. The diagnostic models remain separate from V2-D.
+
+### Performance and next experiment
+
+Each benchmark used an isolated model with identical rollout tensor hashes. CUDA synchronization brackets the timers. End-to-end throughput includes synchronization, collection and the whole update, including fixed-state rescoring. Step throughput uses the optimization loop only. The single-cycle comparison has different early stops and includes first-use costs.
+
+| Batch | Steps | Mean step ms | Optimization s | Transitions/s | Steps/s | Peak allocated / reserved MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| 64 | 33 | 74.89 | 2.474 | 331.6 | 13.34 | 85.56 / 106 |
+| 128 | 26 | 66.37 | 1.728 | 382.0 | 15.05 | 97.24 / 120 |
+| 256 | 32 | 74.14 | 2.376 | 374.5 | 13.47 | 120.78 / 140 |
+
+At 128, synchronization took 76.65 ms, collection 2.339 s, CPU GAE and normalization 4.64 ms, and transfer 9.39 ms. The complete update took 2.945 s and the whole cycle took 5.361 s. Adam state occupied 2,481,812 bytes.
+
+For a future controlled comparison, keep the 32 × 64 collection budget, batch 128, sparse rewards and the measured configuration as the baseline. Predeclare paired validation, multiple seeds and a regression criterion. Compare a smaller actor update budget and a separate critic-head-only warm-up arm against that baseline before scaling up. No warm-up or hyperparameter change was adopted from this run. Phase 7E remains pending.

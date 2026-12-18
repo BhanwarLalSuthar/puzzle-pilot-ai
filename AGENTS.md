@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 7C (Actor-Critic initialization and rollout values) is complete and awaiting owner review.** Phase 7D is pending. The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 7D (bounded PPO diagnostics) is complete and awaiting owner review.** Phase 7E is pending. The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -40,6 +40,8 @@ Phase 7B collects homogeneous synchronous rollouts under one identified behavior
 
 Phase 7C adds a scalar value head to the existing spatial policy trunk. Transfer copies the frozen V2-D tensors into independent storage. Collectors reuse current values as the preceding successor values only for continuing episodes. Synchronize an independent CPU or CUDA policy replica between rollouts and keep the tensor-derived policy version with its experiences. The initialized artifact contains a pretrained actor and an untrained critic.
 
+Phase 7D uses a fresh Phase 7C copy, stochastic CPU collection and FP32 Adam on CUDA when available. Keep the behavior log probabilities, masks, old values and raw GAE targets fixed throughout one update. Stop traces at either reset and bootstrap only nonterminal transitions. Restrict PPO to training layouts and synthetic fixtures. Preserve live environments between ordinary cycles. Checkpoint resume explicitly starts fresh environments. Keep the five-cycle diagnostic separate from the first isolated update, gradient comparisons and timing runs. Greedy 6×6 validation regressed from 86 to 81 of 100. Keep V2-D as the reference and leave further training for review.
+
 ## Hardware and resource limits
 
 - Windows with Python 3.14 and Node.js 22.
@@ -56,7 +58,7 @@ Phase 7C adds a scalar value head to the existing spatial policy trunk. Transfer
 4. Custom neural network architecture.
 5. Supervised learning primitives (5A), followed by full training (5B) and evaluation (5C).
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
-7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), then PPO (7D).
+7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), then follow-up experiments (7E).
 8. Playwright browser automation against only our own local puzzle environment.
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.

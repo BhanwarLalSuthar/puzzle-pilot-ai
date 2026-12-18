@@ -39,6 +39,18 @@ class ActorCriticRolloutPolicy(RolloutPolicy):
         self.identity = PolicyIdentity(self.identity.name, version, self.identity.stochastic)
         return version
 
+    def sampling_state(self) -> Tensor:
+        """Snapshot the device-local action stream independently of global RNGs."""
+        return self._rng.get_state()
+
+    def restore_sampling_state(self, state: Tensor) -> None:
+        self._rng.set_state(state)
+
+    @torch.no_grad()
+    def behavior_logits(self, observations: Tensor) -> Tensor:
+        """Score recorded states without drawing any further actions."""
+        return self._model.actor_logits(observations.to(self.device))
+
     @torch.inference_mode()
     def predict_values(self, observations: Tensor, *, profile: Profile | None = None) -> Tensor:
         """Evaluate outstanding live or truncated successors without action masks."""

@@ -305,6 +305,23 @@ The demo collects **2,048 real transitions** at 32 environments and 64 steps, th
 
 The Actor-Critic reuses the spatial policy backbone and adds a pooled value head. It has **310,210 parameters** and emits raw action logits and one scalar value per board. The pretrained actor reproduced **360/500** validation solves and all **3,164** archived actions. Value-aware collection records current and successor values in the same time-major rollout buffer. The artifact in `experiments/phase7c/pretrained_actor_untrained_critic.pt` contains a pretrained actor and a freshly initialized critic. The verification and benchmark JSON files record the measured results. [Architecture and value targets](docs/architecture.md#actor-critic-initialization-and-rollout-values-phase-7c)
 
+## Run the bounded PPO diagnostics
+
+The scripts use [the diagnostic configuration](configs/rl/ppo_diagnostic.json), the initialized Phase 7C checkpoint and the local v1.0 development inventory. Each experiment starts from the original weights. The smoke command performs exactly five cycles. The report command only reads recorded results and writes a standalone HTML file.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify_ppo_math.py
+.\.venv\Scripts\python.exe scripts\demo_ppo_update.py
+.\.venv\Scripts\python.exe scripts\diagnose_critic_updates.py
+.\.venv\Scripts\python.exe scripts\demo_ppo_update.py --smoke
+.\.venv\Scripts\python.exe scripts\benchmark_ppo.py
+.\.venv\Scripts\python.exe scripts\report_ppo.py
+```
+
+Open `experiments/phase7d/ppo_diagnostics.html` locally. The same ignored directory holds the JSON measurements and separate versioned checkpoints. The trainer collects 32 CPU slots for 64 steps and selects CUDA for optimization when available. Checkpoints restore Adam, model weights, random streams and counters at completed updates. Resuming starts new episodes in every slot.
+
+See [the PPO derivation, measurement conventions and results](docs/architecture.md#bounded-ppo-diagnostics-phase-7d).
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -327,7 +344,8 @@ The Actor-Critic reuses the spatial policy backbone and adds a pooled value head
 | 7A | Fixed-size Gymnasium environments, sparse rewards, and validation parity | Complete, awaiting review |
 | 7B | Masked policy sampling, rollout collection, return diagnostics, and CPU/CUDA benchmarking | Complete, awaiting review |
 | 7C | Actor-Critic architecture, frozen actor transfer, and rollout values | Complete, awaiting review |
-| 7D | PPO with legal action masking | Pending |
+| 7D | Masked PPO, GAE and bounded learning diagnostics | Complete, awaiting review |
+| 7E | Follow-up PPO experiments | Pending |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
@@ -335,4 +353,4 @@ The Actor-Critic reuses the spatial policy backbone and adds a pooled value head
 
 ## Current progress
 
-The seed-42 CUDA run completed 12 epochs and 1,800 optimizer updates. Epoch 2 recorded the lowest validation KL (0.274026), 98.17% top-1 on 600 validation states, and 37/50 complete greedy solves. The Phase 5C report records the frozen checkpoint’s independent test results and all 50 recorded replays.
+Phase 7D completed 10,240 training transitions and 191 Adam steps in the five-cycle experiment. Greedy solves fell from **86/100 to 81/100** on the same 6×6 validation puzzles. V2-D remains the supervised reference. Both previous independent tests remain closed and the future RL benchmark is pending.

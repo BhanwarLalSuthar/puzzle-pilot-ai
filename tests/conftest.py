@@ -44,6 +44,26 @@ def verified_solution(corrected_board: PuzzleBoard) -> VerifiedSolution:
 
 
 @pytest.fixture
+def ppo_fixture(corrected_board):
+    """Tiny deterministic on-policy workload with a single real fixture layout."""
+    from puzzle_pilot.models import ActorCriticConfig, PolicyConfig, PuzzleActorCritic
+    from puzzle_pilot.rl.ppo_config import PPOConfig
+    from puzzle_pilot.rl.puzzle_source import PuzzleSource
+
+    source = PuzzleSource.from_fixtures(4, [corrected_board.regions])
+    config = PPOConfig(
+        num_envs=2,
+        rollout_horizon=5,
+        minibatch_size=5,
+        ppo_epochs=2,
+        optimization_device="cpu",
+        target_kl=None,
+    )
+    actor = PolicyConfig(hidden_channels=8, groups=2, residual_blocks=1)
+    return PuzzleActorCritic(ActorCriticConfig(actor=actor, critic_hidden=8)), config, source
+
+
+@pytest.fixture
 def training_batch() -> dict:
     """Small board-shaped observations with different legal supports."""
     import torch

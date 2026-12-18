@@ -129,3 +129,12 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - The copied actor starts with its original greedy behavior. The critic starts near zero under an independent seed. Separate backward checks show which head and shared layers receive gradients.
 - The collector can reuse the next decision's value for a continuing board. A terminal board contributes zero, and a truncated board uses its own saved final features.
 - A CPU rollout replica can receive both heads from a CUDA instance at a collection boundary. Identify the copied tensors in the resulting rollout so their log probabilities and values can be associated with the correct behavior policy.
+
+## Phase 7D
+
+- A policy gradient gives more weight to actions whose outcomes beat the baseline. With a positive advantage, PPO stops rewarding a probability increase beyond the upper clip point. For a negative advantage, the plateau is on the low side.
+- A time limit ends the sequence of observed rewards. The board can still have future value. This is why the TD bootstrap and the GAE trace need different masks.
+- Compute targets before normalizing advantages. The critic predicts reward units. A constant batch yields zero normalized policy signal, although the value and entropy terms can still have gradients.
+- The first update reduced value MSE while explained variance stayed near zero. Predicting a better overall mean can reduce error without learning which boards are promising.
+- Small average categorical KL can coexist with a different greedy move whenever two legal actions were nearly tied. Moving the shared backbone through the critic changed 77 of 2,048 greedy actions even though its actor head received no gradient.
+- Track stochastic training returns separately from paired greedy validation. The highest training solve rate in the five-cycle run came from the policy collecting cycle five, before its update. The final greedy policy lost five validation solves.

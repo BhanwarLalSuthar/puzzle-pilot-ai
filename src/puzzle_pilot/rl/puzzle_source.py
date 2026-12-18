@@ -26,7 +26,12 @@ _REGIONS = re.compile(r',"regions":(\[\[[0-9,\[\]]+\]\]),"sampling":')
 class PuzzleSource:
     """One board size with stable puzzle indices and isolated per-episode copies."""
 
-    def __init__(self, size: int, layouts: Iterable[tuple[int, object]]) -> None:
+    def __init__(
+        self, size: int, layouts: Iterable[tuple[int, object]], *, split: str | None = None
+    ) -> None:
+        if split is not None and split not in DEVELOPMENT_SPLITS:
+            raise ValueError("Invalid development split")
+        self._split = split
         if not is_integer(size) or size not in SIZES:
             raise ValueError("Board size must be an integer from 4 through 8")
         self._size = int(size)
@@ -41,6 +46,11 @@ class PuzzleSource:
         self._indices = tuple(sorted(self._boards))
         if not self._indices:
             raise ValueError(f"No eligible puzzles of size {self.size}")
+
+    @property
+    def split(self) -> str | None:
+        """Preserve the selected partition, leaving local fixtures unpartitioned."""
+        return self._split
 
     @property
     def size(self) -> int:
@@ -103,4 +113,4 @@ def _development_sources(root: Path, split: str) -> dict[int, PuzzleSource]:
     counts = manifest["counts_by_size_and_split"]
     if any(len(by_size[n]) != counts[str(n)][split]["puzzles"] for n in SIZES):
         raise ValueError(f"Development puzzle inventory differs from manifest for {split}")
-    return {n: PuzzleSource(n, by_size[n]) for n in SIZES}
+    return {n: PuzzleSource(n, by_size[n], split=split) for n in SIZES}
