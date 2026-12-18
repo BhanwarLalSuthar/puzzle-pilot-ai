@@ -284,6 +284,17 @@ Each environment has one fixed size from 4 through 8. Observations are contiguou
 
 The checker passed at every supported size. Frozen V2-D reproduced **360/500** validation solves and matched **3,164** archived actions through the wrapper. A seeded legal random agent completed **500 episodes** on training layouts with **zero illegal placements**. The scripts save results under `experiments/phase7a/`. The validation command defaults to CUDA and supports `--device cpu` for a separate compatibility run. [Environment contract and measurements](docs/architecture.md#reinforcement-learning-environment-phase-7a)
 
+## Collect and inspect reinforcement learning rollouts
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo_rollout.py
+.\.venv\Scripts\python.exe scripts\analyze_reward_sparsity.py
+.\.venv\Scripts\python.exe scripts\benchmark_rollout.py
+.\.venv\Scripts\python.exe scripts\generate_rollout_report.py
+```
+
+The demo collects **2,048 real transitions** at 32 environments and 64 steps, then reproduces the **360/500** frozen V2-D validation result with batched inference. The matched reward study collected **10,000 completed episodes and 49,252 transitions** on training layouts. Across equal episode budgets by size, uniform legal solved **2.00%**, random V1 solved **1.28%**, stochastic V2-D solved **71.32%**, and greedy V2-D solved **91.60%**. Open `experiments/phase7b/rollout_analysis.html` to compare returns, inspect recorded trajectories, and see all 45 throughput cases. [Rollout contract and findings](docs/architecture.md#reinforcement-learning-rollouts-phase-7b)
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -304,7 +315,8 @@ The checker passed at every supported size. Frozen V2-D reproduced **360/500** v
 | 6C | Multi-seed loss and initialization ablations, research report, and candidate selection | Complete, awaiting review |
 | 6D | Independent final supervised evaluation, portable inference export, and RL benchmark configuration | Complete, awaiting review |
 | 7A | Fixed-size Gymnasium environments, sparse rewards, and validation parity | Complete, awaiting review |
-| 7B | PPO with legal action masking | Pending |
+| 7B | Masked policy sampling, rollout collection, return diagnostics, and CPU/CUDA benchmarking | Complete, awaiting review |
+| 7C | Actor-Critic and PPO with legal action masking | Pending |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |

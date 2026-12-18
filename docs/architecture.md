@@ -565,4 +565,50 @@ The CPU benchmark used 30 warmup and 500 measured episodes per size and timed 2,
 
 The encoder uses preloaded empty training boards for its standalone timing. End-to-end measurements cover natural episodes. Timing variation on this machine limits size-to-size comparisons. The saved benchmark includes P95 latencies and step-only throughput.
 
-For Phase 7B, group vector environments by size to keep tensor and action-mask shapes homogeneous. Compare warmed synchronous collection with process-based collection before selecting a topology. Apply masks at selection and log-probability computation. Stop the return at an environment termination and bootstrap value from the final observation when an external limit truncates a live board. Keep development model selection on validation and reserve the future RL benchmark for an independent comparison.
+### Rollout design requirements
+
+Group vector environments by size to keep tensor and action-mask shapes homogeneous. Apply masks at selection and log-probability computation. Stop the return at an environment termination and bootstrap value from the final observation when an external limit truncates a live board. Keep development model selection on validation and reserve the future RL benchmark for an independent comparison.
+
+## Reinforcement learning rollouts (Phase 7B)
+
+On-policy experience records actions sampled under a known behavior policy and the log probabilities that policy assigned to them. A synchronous batch keeps independent boards and reset RNG streams in one process. Each call to `step` advances every selected live slot exactly once. Its output owns the post-step observation, legal mask, reward and episode flags. The collector copies the transition before resetting completed slots. Live slots continue across horizons, and monotonically increasing per-slot counters yield unique episode IDs within a collector. A started-episode count requires at least one actual step.
+
+The CPU rollout buffer stores both observations in `(T, B, 10, N, N)` and both masks in `(T, B, N*N)`. Actions, rewards, old log probabilities, entropy, end flags, episode IDs and placement depths use `(T, B)`. End reasons and the policy identity accompany the numeric arrays. Flattening returns detached copies in time-then-slot order. Values remain explicitly absent for this phase. The defaults of `B=32` and `T=64` give 2,048 actual transitions.
+
+For each live state, the masked categorical distribution subtracts the largest legal logit and normalizes over legal actions. Illegal actions have zero mass and their logits receive zero gradient. Entropy in nats sums `-p * log(p)` over legal actions. Uniform legal has selected log probability `-log(k)` and entropy `log(k)` when there are `k` legal placements. Stochastic V2-D and random V1 sample at temperature 1. Greedy V2-D evaluates a deterministic action law with selected log probability and behavior entropy both zero. Its trajectories are excluded from PPO minibatches.
+
+For a live continuing transition, `G[t] = r[t] + gamma * G[t+1]`. Natural termination uses `G[t] = r[t]`. External truncation replaces the continuation target with the value of the preserved final state. A live horizon boundary uses the value of its next observation. The caller supplies those values explicitly. The collector uses undiscounted episode totals for outcome metrics and uses `gamma=1.0` for complete-episode Monte Carlo diagnostics. For a sparse terminal reward at episode length `L`, the first-state return is the terminal reward times `gamma**(L-1)`. A smaller discount attenuates later rewards and later penalties, changing the relative targets for long and short paths.
+
+### Measured reward sparsity
+
+Each of four policies completed 500 episodes per size using the same indexed layout schedule. The schedules contained 200 distinct layouts at size 4, 400 at size 5, and 500 each at sizes 6–8. The 10,000 episodes produced 49,252 real transitions. The totals include slower episodes that finished in the final partial batch. First-success indices and success gaps use schedule order. The fraction of rollout batches with a success uses elapsed 64-step collection windows, including the final partial window.
+
+| Size | Uniform legal | Random V1 | V2-D stochastic | V2-D greedy |
+|---|---:|---:|---:|---:|
+| 4×4 | 38 | 16 | 482 | 494 |
+| 5×5 | 10 | 12 | 418 | 473 |
+| 6×6 | 1 | 4 | 368 | 461 |
+| 7×7 | 1 | 0 | 289 | 446 |
+| 8×8 | 0 | 0 | 226 | 416 |
+
+At 8×8, stochastic V2-D observed positive rewards on 6.12% of transitions and 48.96% of transitions belonged to solved episodes. Greedy observed 10.64% and 85.09%, respectively. Both reached a solve in every measured 64-step collection window. Uniform and random V1 recorded zero solves there in 500 episodes each. The finite samples provide an empirical frequency. Conditional first-state returns for solved 8×8 trajectories were +1.0000, +0.9321, and +0.6983 at discounts of 1.0, 0.99, and 0.95. For failed stochastic V2-D trajectories the corresponding means were −1.0000, −0.9426, and −0.7398. Stochastic V2-D behavior entropy rose from 0.807 nats at size 4 to 1.485 at size 8 as the mean legal support grew.
+
+The batched CUDA greedy policy matched all 3,164 validation actions, their board states and masks, and the final 360/500 solve count from Phase 7A. The training-layout reward study measures the collected experience distribution. The reserved RL benchmark is for a future independent comparison.
+
+### Measured collection throughput
+
+The benchmark measured 69,696 timed transitions over 45 cases. Each case used two 32-step rollouts after warmup. A separate profiled run measured environment execution, forward inference, masked sampling, transfers, and buffer storage.
+
+| Board at 32 slots | Uniform CPU transitions/s | V2-D CPU transitions/s | V2-D CUDA transitions/s |
+|---|---:|---:|---:|
+| 4×4 | 940 | 1,295 | 872 |
+| 6×6 | 1,324 | 1,051 | 854 |
+| 8×8 | 1,169 | 1,122 | 808 |
+
+Environment work was the largest profiled stage at 32 slots. At 8×8, the CPU neural case averaged 15.88 ms of environment work, 11.28 ms of inference, 0.56 ms of sampling and 0.65 ms of storage per batch. The CUDA case averaged 33.67 ms of environment work, 10.45 ms of inference, 2.82 ms of sampling, 1.52 ms host-to-device, 0.70 ms device-to-host and 1.49 ms of storage. At 64 slots, CUDA reached 1,251 transitions/s on 6×6 versus 1,200 on CPU, and the two devices were close on 8×8. The two timed repeats per case characterize this machine and workload.
+
+The 32-slot, 64-step CPU buffers use 2.64 MiB at size 4, 5.84 MiB at size 6, and 10.32 MiB at size 8. These capacities include pre-step and post-step observations and masks and all numeric metadata. CUDA inference peaked at 6.35 MiB allocated and 8.00 MiB reserved across timed cases.
+
+### Future Actor-Critic integration
+
+Start with size-homogeneous CPU collection at `B=32` and `T=64`, and keep `gamma=1.0` for the initial short-episode baseline. Use a stochastic behavior policy and compute action log probabilities from the recorded masks. A future critic supplies the missing live and truncated values. Profile collection again once each policy forward also computes values.

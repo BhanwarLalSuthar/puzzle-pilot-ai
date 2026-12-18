@@ -113,3 +113,11 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Sparse rewards place credit at the outcome. With gamma = 1.0, a solve returns +1 regardless of the order of legal placements. The future learner applies discounting when computing returns.
 - A time limit interrupts a live trajectory and keeps its observation available to estimate continuation value. Natural completion and failure end the task and use their terminal rewards.
 - Reset sampling and agent sampling use separate random streams. This lets you change a sampling policy while replaying the same sequence of layouts for verification.
+
+## Phase 7B
+
+- A rollout stores the action, its behavior log probability and the mask used to select it. A greedy rollout has a deterministic action law, so its behavior log probability is zero for the chosen action.
+- The final observation is part of the transition that ended an episode. Reset produces a separate initial observation, and a horizon can end while an episode is still live. A future value function uses those distinctions to build targets.
+- Sparse terminal rewards make discovery the first challenge. At 8×8, stochastic V2-D observed 226 solves in 500 training-layout episodes. The two uninformed policies observed zero in their matched runs.
+- Monte Carlo returns carry a terminal signal backward through a completed episode. At a discount below 1 the signal shrinks with distance. Early dead ends receive less attenuation than late dead ends.
+- Measure rollout throughput through the whole loop. Faster model inference can have little effect when the CPU spends most of its time executing environments and encoding observations.
