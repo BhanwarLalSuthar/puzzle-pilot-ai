@@ -37,6 +37,7 @@ class PPOConfig:
     precision: str = "float32"
     collection_device: str = "cpu"
     optimization_device: str = "auto"
+    policy_learning_rate: float | None = None
 
     def __post_init__(self) -> None:
         for name in ("ppo_epochs", "minibatch_size", "num_envs", "rollout_horizon"):
@@ -57,13 +58,14 @@ class PPOConfig:
                 raise ValueError("Loss coefficients must be finite and nonnegative")
         for name in (
             "learning_rate",
+            "policy_learning_rate",
             "max_gradient_norm",
             "optimizer_epsilon",
             "normalization_epsilon",
             "target_kl",
         ):
             value = getattr(self, name)
-            if name == "target_kl" and value is None:
+            if name in ("target_kl", "policy_learning_rate") and value is None:
                 continue
             if not finite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")

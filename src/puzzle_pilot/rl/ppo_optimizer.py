@@ -13,6 +13,17 @@ def make_optimizer(model: PuzzleActorCritic, config: PPOConfig) -> Adam:
     params = [p for group in model.parameter_groups().values() for p in group]
     if len(params) != len(set(params)) or set(params) != set(model.parameters()):
         raise ValueError("Expected disjoint and exhaustive parameter groups")
+    if config.policy_learning_rate is not None:
+        params = [
+            {
+                "name": name,
+                "params": group,
+                "lr": config.learning_rate
+                if name == "critic_head"
+                else config.policy_learning_rate,
+            }
+            for name, group in model.parameter_groups().items()
+        ]
     return Adam(params, lr=config.learning_rate, eps=config.optimizer_epsilon)
 
 

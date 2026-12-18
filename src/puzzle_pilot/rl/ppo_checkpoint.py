@@ -102,10 +102,12 @@ def restore_ppo(
         raise ValueError("PPO checkpoint policy version mismatch")
     seed = derive_seed(config.seed, "ppo-resume", count)
     trainer = PPOTrainer(model, config, source, vector_seed=seed)
+    expected_groups = trainer.optimizer.state_dict()["param_groups"]
+    if saved["optimizer"]["param_groups"] != expected_groups:
+        raise ValueError("Adam parameter groups disagree with configuration")
     trainer.optimizer.load_state_dict(saved["optimizer"])
     if any(
-        group["lr"] != config.learning_rate or group["eps"] != config.optimizer_epsilon
-        for group in trainer.optimizer.param_groups
+        group["eps"] != config.optimizer_epsilon for group in trainer.optimizer.param_groups
     ) or any(int(trainer.optimizer.state[p]["step"]) != steps for p in model.parameters()):
         raise ValueError("Adam state disagrees with PPO configuration or counters")
     trainer.completed_rollouts, trainer.optimizer_steps = count, steps

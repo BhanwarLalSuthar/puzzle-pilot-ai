@@ -345,7 +345,7 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 | 7B | Masked policy sampling, rollout collection, return diagnostics, and CPU/CUDA benchmarking | Complete, awaiting review |
 | 7C | Actor-Critic architecture, frozen actor transfer, and rollout values | Complete, awaiting review |
 | 7D | Masked PPO, GAE and bounded learning diagnostics | Complete, awaiting review |
-| 7E | Follow-up PPO experiments | Pending |
+| 7E.1 | [Controlled PPO stabilization](docs/phase7e1.md) | Complete, awaiting review |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
@@ -353,4 +353,4 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 
 ## Current progress
 
-Phase 7D completed 10,240 training transitions and 191 Adam steps in the five-cycle experiment. Greedy solves fell from **86/100 to 81/100** on the same 6×6 validation puzzles. V2-D remains the supervised reference. Both previous independent tests remain closed and the future RL benchmark is pending.
+Phase 7E.1 compared joint PPO, lower policy learning rates and critic-only warm-up across three training seeds. The nine runs used 184,320 joint training transitions. See the [protocol, results and reproduction commands](docs/phase7e1.md). The standalone local report is `experiments/phase7e1/ppo_stabilization.html`. V2-D remains the reference. Both previous independent tests remain closed and the future RL benchmark is pending.
