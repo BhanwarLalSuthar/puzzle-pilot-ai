@@ -7,7 +7,7 @@ from puzzle_pilot.models import PuzzleActorCritic
 
 from .distributions import MaskedCategorical
 from .ppo_config import PPOConfig
-from .ppo_losses import Losses, ppo_loss
+from .ppo_losses import Losses, exact_kl, ppo_loss
 
 
 def statistics(t: Tensor) -> dict[str, float]:
@@ -17,20 +17,15 @@ def statistics(t: Tensor) -> dict[str, float]:
 
 
 @torch.no_grad()
-def exact_kl(old: Tensor, new: Tensor, masks: Tensor) -> Tensor:
-    """Per-row forward KL in nats on the same legal support, using FP64 reductions."""
-    p = MaskedCategorical(old.double(), masks)
-    q = MaskedCategorical(new.double(), masks)
-    log_p = p.log_probs.masked_fill(~masks, 0)
-    log_q = q.log_probs.masked_fill(~masks, 0)
-    return (p.probabilities * (log_p - log_q)).sum(1)
-
-
-@torch.no_grad()
 def loss_metrics(losses: Losses, epsilon: float) -> dict[str, float]:
     ratio = losses.policy.ratio
     diff = losses.policy.log_ratio.double()
     return {
+        **(
+            {"current_to_reference_kl": losses.reference_kl.item()}
+            if losses.reference_kl is not None
+            else {}
+        ),
         "policy_loss": losses.policy.loss.item(),
         "value_loss": losses.value.item(),
         "total_loss": losses.total.item(),
@@ -72,6 +67,9 @@ def evaluate(
         targets,
         data["values"],
         config,
+        exact_kl(logits, data["reference_logits"], masks).mean()
+        if "reference_logits" in data
+        else None,
     )
     error = targets - values
     variance = targets.var(correction=0)

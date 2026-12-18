@@ -14,8 +14,9 @@ from puzzle_pilot.models import PuzzleActorCritic
 from .actor_critic_policy import ActorCriticRolloutPolicy
 from .advantages import compute_gae, normalize_advantages
 from .diagnostics import make_collector
+from .distributions import MaskedCategorical
 from .ppo_config import PPOConfig
-from .ppo_losses import Losses, ppo_loss
+from .ppo_losses import Losses, exact_kl, ppo_loss
 from .ppo_metrics import evaluate, loss_metrics, statistics
 from .ppo_optimizer import make_optimizer, parameter_changes, step
 from .puzzle_source import PuzzleSource
@@ -88,16 +89,21 @@ def prepare(buffer: RolloutBuffer, config: PPOConfig) -> tuple[dict[str, Tensor]
 
 
 def rescore(model: PuzzleActorCritic, batch: dict[str, Tensor], config: PPOConfig) -> Losses:
-    out = model.get_action_and_value(batch["observations"], batch["action_masks"], batch["actions"])
+    logits, values = model(batch["observations"], detach_critic=config.detach_critic)
+    masks = batch["action_masks"]
+    dist = MaskedCategorical(logits, masks)
     return ppo_loss(
-        out.log_probs,
-        out.values,
-        out.entropy,
+        dist.log_prob(batch["actions"]),
+        values,
+        dist.entropy(),
         batch["old_log_probs"],
         batch["advantages"],
         batch["targets"],
         batch["values"],
         config,
+        exact_kl(logits, batch["reference_logits"], masks).mean()
+        if "reference_logits" in batch
+        else None,
     )
 
 
@@ -116,10 +122,20 @@ class PPOTrainer:
         config: PPOConfig,
         source: PuzzleSource,
         *,
+        reference_actor: torch.nn.Module | None = None,
         vector_seed: int | None = None,
     ) -> None:
         if source.split not in (None, "train"):
             raise ValueError("PPO training excludes validation layouts")
+        if config.reference_kl_coefficient and reference_actor is None:
+            raise ValueError("Missing frozen reference")
+        if reference_actor is not None and (
+            reference_actor.training
+            or any(p.requires_grad for p in reference_actor.parameters())
+            or set(reference_actor.parameters()).intersection(model.parameters())
+        ):
+            raise ValueError("Require an independent frozen evaluation policy")
+        self.reference_actor = reference_actor
         self.config = config
         self.model = model.to(config.device).train()
         self.optimizer = make_optimizer(self.model, config)
@@ -141,6 +157,14 @@ class PPOTrainer:
     @property
     def environment_steps(self) -> int:
         return self.completed_rollouts * self.config.transitions
+
+    @torch.no_grad()
+    def with_reference(self, data: dict[str, Tensor]) -> dict[str, Tensor]:
+        """Cache logits alongside the tensors indexed by each minibatch permutation."""
+        if self.reference_actor is None:
+            return data
+        chunks = data["observations"].split(self.config.minibatch_size)
+        return data | {"reference_logits": torch.cat([self.reference_actor(x) for x in chunks])}
 
     def collect(self) -> RolloutBuffer:
         """Synchronize once, then leave the replica fixed until the next collection."""
@@ -171,6 +195,7 @@ class PPOTrainer:
             raise ValueError("Stale behavior policy version")
         self.busy = True
         data, row = prepare(buffer, config)
+        data = self.with_reference(data)
         original = deepcopy(self.model).eval().requires_grad_(False)
         # Match the actual collection width and device for the categorical reference.
         reference = torch.cat(

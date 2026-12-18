@@ -34,6 +34,9 @@ def save_ppo(path: Path, trainer: PPOTrainer, *, dataset: str, source_checkpoint
         raise ValueError("Missing checkpoint provenance")
     model = trainer.model
     payload = {
+        "reference_actor": model_fingerprint(trainer.reference_actor)
+        if trainer.reference_actor is not None
+        else None,
         "format": FORMAT,
         "config": asdict(trainer.config),
         "model_config": asdict(model.config),
@@ -67,7 +70,12 @@ def save_ppo(path: Path, trainer: PPOTrainer, *, dataset: str, source_checkpoint
 
 
 def restore_ppo(
-    path: Path, source: PuzzleSource, *, dataset: str, source_checkpoint: str
+    path: Path,
+    source: PuzzleSource,
+    *,
+    dataset: str,
+    source_checkpoint: str,
+    reference_actor: torch.nn.Module | None = None,
 ) -> PPOTrainer:
     """Resume counters, weights, Adam and RNGs. Start new layout streams for all slots."""
     saved = torch.load(path, map_location="cpu", weights_only=True)
@@ -101,7 +109,11 @@ def restore_ppo(
     if saved["policy_version"] != model_fingerprint(model):
         raise ValueError("PPO checkpoint policy version mismatch")
     seed = derive_seed(config.seed, "ppo-resume", count)
-    trainer = PPOTrainer(model, config, source, vector_seed=seed)
+    if saved.get("reference_actor") != (
+        model_fingerprint(reference_actor) if reference_actor is not None else None
+    ):
+        raise ValueError("Reference fingerprint mismatch")
+    trainer = PPOTrainer(model, config, source, vector_seed=seed, reference_actor=reference_actor)
     expected_groups = trainer.optimizer.state_dict()["param_groups"]
     if saved["optimizer"]["param_groups"] != expected_groups:
         raise ValueError("Adam parameter groups disagree with configuration")

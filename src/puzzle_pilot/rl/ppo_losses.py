@@ -5,6 +5,7 @@ from typing import NamedTuple
 import torch
 from torch import Tensor
 
+from .distributions import MaskedCategorical
 from .ppo_config import PPOConfig, finite
 
 
@@ -20,6 +21,16 @@ class Losses(NamedTuple):
     policy: PolicyTerms
     value: Tensor
     entropy: Tensor
+    reference_kl: Tensor | None = None
+
+
+def exact_kl(old: Tensor, new: Tensor, masks: Tensor) -> Tensor:
+    """KL(first || detached second) in nats. Accumulate over legal support in FP64."""
+    p = MaskedCategorical(old.double(), masks)
+    q = MaskedCategorical(new.detach().double(), masks)
+    log_p = p.log_probs.masked_fill(~masks, 0)
+    log_q = q.log_probs.masked_fill(~masks, 0)
+    return (p.probabilities * (log_p - log_q)).sum(1)
 
 
 def _vectors(first: Tensor, *others: Tensor) -> None:
@@ -81,6 +92,7 @@ def ppo_loss(
     targets: Tensor,
     old_values: Tensor,
     config: PPOConfig,
+    reference_kl: Tensor | None = None,
 ) -> Losses:
     _vectors(log_probs, values, entropy, old_values)
     policy = clipped_policy(log_probs, old_log_probs, advantages, config.clip_epsilon)
@@ -92,6 +104,10 @@ def ppo_loss(
     )
     bonus = entropy.mean()
     total = policy.loss + config.value_coefficient * critic - config.entropy_coefficient * bonus
+    if config.reference_kl_coefficient:
+        if reference_kl is None:
+            raise ValueError("Missing reference KL")
+        total = total + config.reference_kl_coefficient * reference_kl
     if not torch.isfinite(total):
         raise FloatingPointError("Nonfinite combined PPO loss")
-    return Losses(total, policy, critic, bonus)
+    return Losses(total, policy, critic, bonus, reference_kl)

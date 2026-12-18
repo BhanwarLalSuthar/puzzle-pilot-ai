@@ -92,9 +92,13 @@ class PuzzleActorCritic(nn.Module):
     def value(self, observations: Tensor) -> Tensor:
         return self.critic(self.forward_features(observations))
 
-    def forward(self, observations: Tensor) -> tuple[Tensor, Tensor]:
+    def forward(
+        self, observations: Tensor, *, detach_critic: bool = False
+    ) -> tuple[Tensor, Tensor]:
         shared = self.forward_features(observations)
-        return self.actor.head(shared).flatten(1), self.critic(shared)
+        return self.actor.head(shared).flatten(1), self.critic(
+            shared.detach() if detach_critic else shared
+        )
 
     def get_action_and_value(
         self,

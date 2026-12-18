@@ -66,7 +66,9 @@ def chart(title: str, x: list, series: dict, axis: str) -> str:
         svg.append(f'<text x="{px(v)}" y="191" text-anchor="middle">{v:g}</text>')
     svg.append(f'<text x="265" y="214" text-anchor="middle">{axis}</text>')
     legend = []
-    for color, (name, line) in zip(("#00796b", "#c35032", "#5a58ae"), series.items(), strict=False):
+    for color, (name, line) in zip(
+        ("#00796b", "#c35032", "#5a58ae", "#936000"), series.items(), strict=False
+    ):
         coords = [(px(t), py(y)) for t, y in zip(x, line, strict=True)]
         points = " ".join(f"{a},{b}" for a, b in coords)
         svg.append(f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2.5"/>')

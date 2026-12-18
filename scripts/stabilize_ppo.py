@@ -14,6 +14,7 @@ import numpy as np
 import torch
 
 from puzzle_pilot.data.storage import read_json
+from puzzle_pilot.evaluation.held_out_run import model_fingerprint
 from puzzle_pilot.rl import stabilization as study
 from puzzle_pilot.rl.ppo_checkpoint import restore_ppo, save_ppo
 from puzzle_pilot.rl.ppo_diagnostics import (
@@ -32,12 +33,26 @@ from puzzle_pilot.training.run_files import write_json
 ROOT = Path("experiments/phase7e1")
 
 
-def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
-    directory = ROOT / arm / str(seed)
+def run(
+    arm: str,
+    seed: int,
+    original,
+    fixed,
+    source,
+    fit,
+    diag,
+    info,
+    *,
+    root=ROOT,
+    settings=None,
+    reference=None,
+) -> None:
+    directory = root / arm / str(seed)
     directory.mkdir(parents=True, exist_ok=True)
     if (directory / "final.pt").exists():
         return
-    cfg = study.config(arm, seed)
+    cfg = settings or study.config(arm, seed)
+    fingerprint = model_fingerprint(reference) if reference is not None else None
     configure(seed, cfg.device)
     torch.cuda.reset_peak_memory_stats()
     started = perf_counter()
@@ -47,8 +62,9 @@ def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
         return directory / ("final.pt" if i == study.CYCLES else f"cycle{i}.pt")
 
     count = max((i for i in range(1, study.CYCLES) if checkpoint(i).exists()), default=0)
+    interrupted = history.exists() or (directory / "initial.pt").exists()
     if count:
-        trainer = restore_ppo(checkpoint(count), source, **PROVENANCE)
+        trainer = restore_ppo(checkpoint(count), source, reference_actor=reference, **PROVENANCE)
         record = read_json(history)
         if trainer.config != cfg or trainer.version != record["rows"][count]["policy_version"]:
             raise ValueError("Resume mismatch")
@@ -57,7 +73,7 @@ def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
     else:
         model = restore_actor_critic(SOURCE, cfg.device)
         warm = study.warmup(model, cfg, fit, diag, arm == "PPO-C")
-        trainer = PPOTrainer(model, cfg, source, vector_seed=seed + 1000)
+        trainer = PPOTrainer(model, cfg, source, vector_seed=seed + 1000, reference_actor=reference)
         trainer.shuffle.manual_seed(seed + 2000)
         groups = {}
         for g in trainer.optimizer.param_groups:
@@ -65,7 +81,9 @@ def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
             if tuple(map(id, g["params"])) != tuple(map(id, model.parameter_groups()[name])):
                 raise ValueError("Adam membership")
             groups[name] = g["lr"]
-        if groups != dict(backbone=study.ARMS[arm], actor_head=study.ARMS[arm], critic_head=3e-5):
+        if groups != dict(
+            backbone=cfg.policy_learning_rate, actor_head=cfg.policy_learning_rate, critic_head=3e-5
+        ):
             raise ValueError("Adam rates")
         write_json(
             directory / "config.json",
@@ -94,10 +112,11 @@ def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
             ),
             directory / "initial.pt",
         )
+        diag = trainer.with_reference(diag)
         record = dict(
             preliminary=info,
             warmup=warm,
-            resumed=[],
+            resumed=[0] if interrupted else [],
             rows=[
                 dict(
                     cycle=0,
@@ -111,6 +130,8 @@ def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
             ],
         )
         write_json(history, record)
+    if reference is not None:
+        record["reference_before"] = fingerprint
     elapsed = record.get("wall_seconds", 0)
     for i in range(count + 1, study.CYCLES + 1):
         buffer = trainer.collect()
@@ -120,6 +141,10 @@ def run(arm: str, seed: int, original, fixed, source, fit, diag, info) -> None:
             drift=study.drift(trainer.model, original, fixed),
             validation=study.validation(trainer.model, i == study.CYCLES),
         )
+        if reference is not None:
+            record["reference_after"] = model_fingerprint(reference)
+            if record["reference_after"] != fingerprint:
+                raise RuntimeError("Frozen actor changed")
         record["rows"].append(row)
         record.update(
             peak_bytes=max(record.get("peak_bytes", 0), torch.cuda.max_memory_allocated()),

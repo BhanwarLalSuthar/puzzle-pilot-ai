@@ -28,10 +28,19 @@ def config(arm: str, seed: int) -> PPOConfig:
     return PPOConfig(seed=seed, optimization_device="cuda", policy_learning_rate=ARMS[arm])
 
 
+def legacy_settings(cfg: PPOConfig) -> dict:
+    """Keep the Phase 7E.1 frozen protocol compatible with its original schema."""
+    return {
+        k: v
+        for k, v in asdict(cfg).items()
+        if k not in ("reference_kl_coefficient", "detach_critic")
+    }
+
+
 def protocol() -> dict:
     return dict(
         provenance=PROVENANCE,
-        settings={a: [asdict(config(a, s)) for s in SEEDS] for a in ARMS},
+        settings={a: [legacy_settings(config(a, s)) for s in SEEDS] for a in ARMS},
         cycles=CYCLES,
         size=6,
         training="v1.0 train only, sparse default",

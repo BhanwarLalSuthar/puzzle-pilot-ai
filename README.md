@@ -346,6 +346,7 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 | 7C | Actor-Critic architecture, frozen actor transfer, and rollout values | Complete, awaiting review |
 | 7D | Masked PPO, GAE and bounded learning diagnostics | Complete, awaiting review |
 | 7E.1 | [Controlled PPO stabilization](docs/phase7e1.md) | Complete, awaiting review |
+| 7E.2 | [Reference regularization and critic isolation](docs/phase7e2.md) | Complete, awaiting review |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
@@ -353,4 +354,4 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 
 ## Current progress
 
-Phase 7E.1 compared joint PPO, lower policy learning rates and critic-only warm-up across three training seeds. The nine runs used 184,320 joint training transitions. See the [protocol, results and reproduction commands](docs/phase7e1.md). The standalone local report is `experiments/phase7e1/ppo_stabilization.html`. V2-D remains the reference. Both previous independent tests remain closed and the future RL benchmark is pending.
+[Phase 7E.2](docs/phase7e2.md) reused three verified PPO-B controls and completed nine bounded runs. PPO-F combined a 0.1 reference KL penalty with critic feature detachment. It alone cleared both screens at 84% greedy on 6x6 and 70.8% overall, with 65.78% stochastic solves. Its greedy advantage over B remains uncertain. V2-D remains the supervised reference pending review. The local report is `experiments/phase7e2/ppo_preservation_report.html`. Both previous independent tests remain closed and the future RL benchmark is pending.

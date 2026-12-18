@@ -38,6 +38,8 @@ class PPOConfig:
     collection_device: str = "cpu"
     optimization_device: str = "auto"
     policy_learning_rate: float | None = None
+    reference_kl_coefficient: float = 0.0
+    detach_critic: bool = False
 
     def __post_init__(self) -> None:
         for name in ("ppo_epochs", "minibatch_size", "num_envs", "rollout_horizon"):
@@ -53,7 +55,11 @@ class PPOConfig:
                 raise ValueError("gamma and gae_lambda must lie in [0, 1]")
         if not finite(self.clip_epsilon) or not 0 < self.clip_epsilon < 1:
             raise ValueError("clip_epsilon must lie in (0, 1)")
-        for value in (self.value_coefficient, self.entropy_coefficient):
+        for value in (
+            self.value_coefficient,
+            self.entropy_coefficient,
+            self.reference_kl_coefficient,
+        ):
             if not finite(value) or value < 0:
                 raise ValueError("Loss coefficients must be finite and nonnegative")
         for name in (
@@ -69,7 +75,11 @@ class PPOConfig:
                 continue
             if not finite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive")
-        if type(self.normalize_advantages) is not bool or type(self.value_clipping) is not bool:
+        if (
+            type(self.detach_critic) is not bool
+            or type(self.normalize_advantages) is not bool
+            or type(self.value_clipping) is not bool
+        ):
             raise ValueError("Expected Boolean options")
         if self.optimizer != "Adam" or self.precision != "float32":
             raise ValueError("Diagnostic PPO supports FP32 Adam")
