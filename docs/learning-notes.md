@@ -105,3 +105,11 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - A puzzle gives one randomized-policy solve probability estimated from its trials. Larger boards make up most of this dataset, so compare the dataset-weighted solve rate with the equal-size macro solve rate.
 - The largest policy probability describes mass on a selected action. With several equally valid choices, the uniform expert target assigns less than 100% mass to its selected action even though that action is correct.
 - A deployment artifact keeps weights and input metadata. Optimizer statistics, random-number state and training logs belong in the training checkpoint. Validate the portable model with both exact tensor fingerprints and same-device predictions.
+
+## Phase 7A
+
+- The Markov state includes the current board and episode bookkeeping. The policy observes the board through the same ten feature planes used during supervised learning. The mask constrains the action distribution to placements that respect the immediate game rules.
+- A local legal move can create a position with no solution. As long as legal placements remain, the environment continues. The terminal reward reflects observable completion or a dead end without consulting an expert.
+- Sparse rewards place credit at the outcome. With gamma = 1.0, a solve returns +1 regardless of the order of legal placements. The future learner applies discounting when computing returns.
+- A time limit interrupts a live trajectory and keeps its observation available to estimate continuation value. Natural completion and failure end the task and use their terminal rewards.
+- Reset sampling and agent sampling use separate random streams. This lets you change a sampling policy while replaying the same sequence of layouts for verification.

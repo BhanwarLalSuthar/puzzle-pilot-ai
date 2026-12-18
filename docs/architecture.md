@@ -9,6 +9,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `models`: PuzzlePilot-Net V1 and legal action masking.
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
 - `evaluation`: observable placement baselines, rollout metrics, and dataset quality.
+- `rl` contains fixed-size Gymnasium environments, development puzzle sources, and sparse rewards.
 - `automation`: browser interaction confined to the local puzzle environment (future phase).
 - `utils`: small shared utilities (future phases).
 
@@ -519,3 +520,49 @@ The portable model stores 1,207,556 bytes of FP32 parameters in a 1,215,238-byte
 ### Future independent RL benchmark
 
 Phase 6D consumed the v1.0 test benchmark. The `v1.1_rl_benchmark` configuration fixes independent generation, rollout and bootstrap seeds, the 40/60/100/150/150 size quotas, and the same per-size generation mixture. At generation time, build the exclusion set from the canonical fingerprints of every split of both earlier datasets and of future RL development boards. Verify uniqueness, record the exclusion-set hash and generator provenance, and publish the resulting manifest before opening any benchmark predictions. Compare a frozen RL policy to the exported V2-D policy using the same test puzzles and placement-only interface. Choose hyperparameters on development data and protect both used supervised benchmarks from future training and checkpoint selection.
+
+## Reinforcement learning environment (Phase 7A)
+
+Reinforcement learning uses feedback from actions taken in an environment. The Markov decision process defines the reset state distribution, state, actions, transitions, and reward. Here the state includes the region layout, placements, and episode bookkeeping. The policy observes the ten planes from feature schema 1. The planes contain the geometry and placements needed to derive legal actions. A finite limit adds a step counter to the episode bookkeeping, exposed as `episode_step` in `info`.
+
+```mermaid
+flowchart LR
+    R["Seeded reset selects an empty board"] --> O["Encode observation and legal mask"]
+    O --> A["Agent selects a row-major action"]
+    A --> E["PuzzleBoard applies placement rules"]
+    E --> F["Return observation, reward, and end flags"]
+    F -->|Episode continues| A
+    F -->|Terminated or truncated| R
+```
+
+Each `PuzzlePilotEnv` fixes `N` at construction. Its action space is `Discrete(N*N)` and its observation space is `Box(0, 1, (10, N, N), float32)`. Action `row * N + column` attempts one placement. A valid transition adds exactly one queen. The board engine determines placement legality, `SOLVED`, and `DEAD_END` using observable rules. A legal move can make completion impossible while additional legal placements remain. Play continues until the engine detects a natural outcome or the optional step limit is reached.
+
+| Outcome | Default reward | Terminated | Truncated |
+|---|---:|---|---|
+| Legal placement, episode continues | 0 | False | False |
+| Solved | +1 | True | False |
+| Engine dead end | −1 | True | False |
+| In-space illegal placement | −1 | True | False |
+| External limit on a continuing board | 0 | False | True |
+
+Episode return is the sum of immediate rewards with gamma = 1.0. Start with this discount in Phase 7B because at most `N` legal placements precede the terminal reward. The environment returns immediate rewards. The learner applies discounting or value bootstrapping. `RewardConfig` holds the terminal values. Terminal success, dead ends and illegal placements take precedence over the external limit. Malformed or out-of-range IDs raise `ValueError` before the episode advances. `step` before reset or after an episode ends raises `RuntimeError`.
+
+`reset(seed=None, options=None)` returns `(observation, info)` and `step(action)` returns `(observation, reward, terminated, truncated, info)`. The info fields are `board_size`, `queen_count`, `episode_step`, `legal_action_count`, `action_mask`, `board_status`, `end_reason`, `last_action_legal`, and `solved`. The Boolean length-`N*N` masks from `info` and `action_masks()` both describe the board, and they match observation channel 1 in row-major order. Natural terminal boards have all-false masks. Illegal termination preserves the board and its legal mask. A live board truncated by the step limit preserves its final observation and legal mask for value bootstrapping. The agent uses the episode flags to stop stepping in both cases. All returned arrays are independent of the stored board.
+
+`PuzzleSource` caches validated empty layout templates by size. The dataset source verifies the v1.0 inventory and projects its canonical JSONL onto the requested development split and geometry fields. It decodes only eligible region matrices and does not deserialize audit labels or read state shards. Each reset copies the selected empty template. Explicit indices select a known eligible layout without consuming a random puzzle draw. A seeded reset initializes Gymnasium's local NumPy generator, and subsequent unseeded resets advance it. The action space has a separate seed for reproducible agents. ANSI rendering returns board text on request, and `close()` can be called repeatedly.
+
+The official Gymnasium 1.4.0 checker passed for all five sizes. Frozen V2-D matched every archived action, board state, mask, and terminal outcome across 500 validation layouts, solving 360 puzzles. The 500 training-layout random episodes completed with zero illegal placements.
+
+The CPU benchmark used 30 warmup and 500 measured episodes per size and timed 2,500 standalone encodings per size. Operation latencies are medians. Throughput measures the complete environment loop with reset, mask retrieval and uniform action sampling. The first construction took 870.78 ms to verify and cache the training inventory. Later constructions used the cache and took 0.56 to 1.02 ms.
+
+| Size | Reset (µs) | Encoding (µs) | Mask (µs) | Step (µs) | Transitions/s | Episodes/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 4×4 | 722.30 | 423.75 | 209.65 | 948.60 | 661 | 230 |
+| 5×5 | 315.40 | 179.70 | 91.00 | 408.20 | 1,227 | 349 |
+| 6×6 | 298.25 | 180.90 | 86.60 | 384.50 | 1,313 | 322 |
+| 7×7 | 412.35 | 353.20 | 112.20 | 525.00 | 974 | 209 |
+| 8×8 | 309.10 | 267.00 | 89.50 | 398.70 | 1,249 | 240 |
+
+The encoder uses preloaded empty training boards for its standalone timing. End-to-end measurements cover natural episodes. Timing variation on this machine limits size-to-size comparisons. The saved benchmark includes P95 latencies and step-only throughput.
+
+For Phase 7B, group vector environments by size to keep tensor and action-mask shapes homogeneous. Compare warmed synchronous collection with process-based collection before selecting a topology. Apply masks at selection and log-probability computation. Stop the return at an environment termination and bootstrap value from the final observation when an external limit truncates a live board. Keep development model selection on validation and reserve the future RL benchmark for an independent comparison.

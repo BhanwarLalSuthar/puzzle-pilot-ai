@@ -16,6 +16,8 @@ The `src/puzzle_pilot` package contains the puzzle environment, solver, generato
 
 **Implemented in Phase 0:** Python, NumPy, PyTorch, pytest, Ruff, and a project-local virtual environment. PyTorch is configured for CUDA 12.8 and NVIDIA GPU use when a compatible wheel and driver are available.
 
+Phase 7A adds base Gymnasium for the reinforcement learning environment and its API checker.
+
 **Planned later:** Playwright for local browser automation, OpenCV for vision, FastAPI for a service, and Next.js for a dashboard. These are intentionally not installed in Phase 0.
 
 ## Windows installation
@@ -27,11 +29,12 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install numpy pytest ruff
 .\.venv\Scripts\python.exe -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
 The CUDA-enabled PyTorch wheel bundles the CUDA runtime libraries it needs. Install and maintain a sufficiently recent NVIDIA display driver; do not install the standalone CUDA Toolkit for this project. The system CUDA version shown by `nvidia-smi` is the driver's supported CUDA level and can differ from the runtime bundled in PyTorch. The project targets Python 3.14 and must use a matching Windows wheel; if the requested wheel is unavailable from the official index, do not substitute a CPU build silently.
 
-Verified direct dependency versions are pinned in `requirements*.txt`: NumPy 2.5.5, PyTorch 2.11.0+cu128, pytest 9.2.0, and Ruff 0.17.7. Install the CUDA-enabled PyTorch wheel with the explicit command above before installing the requirements files, so pip recognizes the installed CUDA build and does not select a different build. The driver currently reports CUDA 13.2 support; PyTorch itself uses its bundled CUDA 12.8 runtime.
+The pinned direct dependencies include NumPy 2.5.5, PyTorch 2.11.0, Gymnasium 1.4.0, pytest 9.2.0, and Ruff 0.17.7. Install the CUDA-enabled PyTorch wheel with the explicit command above before installing the requirements files, so pip recognizes the installed CUDA build. The driver currently reports CUDA 13.2 support. PyTorch uses its bundled CUDA 12.8 runtime.
 
 ## Verify the environment
 
@@ -254,6 +257,33 @@ V2-D solved **348/500 test puzzles (69.60%)** and reached **98.60% top-1** acros
 
 The v1.0 test benchmark has been used for final evaluation. Use train and validation for future development and keep its test failures out of future training. The [RL benchmark configuration](configs/datasets/v1.1_rl_benchmark.json) defines a fresh benchmark for later independent evaluation.
 
+## Run the reinforcement learning environment
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo_rl_environment.py
+.\.venv\Scripts\python.exe scripts\verify_rl_environment.py
+.\.venv\Scripts\python.exe scripts\benchmark_rl_environment.py
+```
+
+```python
+from puzzle_pilot.rl import PuzzlePilotEnv
+from puzzle_pilot.rl.agents import sample_legal_action
+
+env = PuzzlePilotEnv(board_size=6)
+env.action_space.seed(142)
+obs, info = env.reset(seed=42)
+finished = False
+while not finished:
+    action = sample_legal_action(env.action_space, info["action_mask"])
+    obs, reward, terminated, truncated, info = env.step(action)
+    finished = terminated or truncated
+env.close()
+```
+
+Each environment has one fixed size from 4 through 8. Observations are contiguous `float32` arrays of shape `(10, N, N)` and actions are row-major IDs in `Discrete(N*N)`. The default source uses v1.0 training layouts. Choose `source="validation"` for separate development evaluation or pass `PuzzleSource.from_fixtures(N, layouts)` for an in-memory fixture. Use `reset(options={"puzzle_index": index})` to select an eligible layout and `render_mode="ansi"` for text rendering.
+
+The checker passed at every supported size. Frozen V2-D reproduced **360/500** validation solves and matched **3,164** archived actions through the wrapper. A seeded legal random agent completed **500 episodes** on training layouts with **zero illegal placements**. The scripts save results under `experiments/phase7a/`. The validation command defaults to CUDA and supports `--device cpu` for a separate compatibility run. [Environment contract and measurements](docs/architecture.md#reinforcement-learning-environment-phase-7a)
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -273,7 +303,8 @@ The v1.0 test benchmark has been used for final evaluation. Use train and valida
 | 6B | Controlled full-network fine-tuning and paired comparison | Complete, awaiting review |
 | 6C | Multi-seed loss and initialization ablations, research report, and candidate selection | Complete, awaiting review |
 | 6D | Independent final supervised evaluation, portable inference export, and RL benchmark configuration | Complete, awaiting review |
-| 7 | Reinforcement learning | Pending |
+| 7A | Fixed-size Gymnasium environments, sparse rewards, and validation parity | Complete, awaiting review |
+| 7B | PPO with legal action masking | Pending |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
