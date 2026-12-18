@@ -10,6 +10,7 @@ from puzzle_pilot.environment.rules import is_integer
 
 from .policies import PolicyIdentity
 from .puzzle_source import SIZES
+from .returns import discounted_returns
 from .rewards import EndReason
 
 
@@ -29,6 +30,7 @@ class RolloutStep:
     placement_depth: Tensor
     end_reasons: tuple[str | None, ...]
     values: Tensor | None = None
+    next_values: Tensor | None = None
 
 
 class RolloutBuffer:
@@ -42,6 +44,7 @@ class RolloutBuffer:
         policy: PolicyIdentity,
         *,
         store_values: bool = False,
+        store_next_values: bool = False,
     ) -> None:
         if (
             not is_integer(horizon)
@@ -70,6 +73,10 @@ class RolloutBuffer:
         }
         if store_values:
             schema["values"] = ((b,), torch.float32)
+        if store_next_values:
+            if not store_values:
+                raise ValueError("Successor values require behavior values")
+            schema["next_values"] = ((b,), torch.float32)
         self._storage = {
             name: torch.empty((horizon, *shape), dtype=dtype, device="cpu")
             for name, (shape, dtype) in schema.items()
@@ -92,6 +99,10 @@ class RolloutBuffer:
     def tensor_bytes(self) -> int:
         return sum(t.numel() * t.element_size() for t in self._storage.values())
 
+    @property
+    def value_fields(self) -> tuple[bool, bool]:
+        return ("values" in self._storage, "next_values" in self._storage)
+
     def reset(self) -> None:
         """Invalidate previous rows while retaining the allocated tensors and policy identity."""
         self._end_reasons.clear()
@@ -102,7 +113,7 @@ class RolloutBuffer:
             raise OverflowError("Rollout buffer is full")
         if policy != self.policy:
             raise ValueError("Rollout policy identity changed")
-        if (step.values is not None) != ("values" in self._storage):
+        if (step.values is not None, step.next_values is not None) != self.value_fields:
             raise ValueError("Rollout value estimates must be consistently present or absent")
         for field in fields(step):
             if field.name not in self._storage:
@@ -123,11 +134,19 @@ class RolloutBuffer:
             raise ValueError("Invalid action range or episode boundary flags")
         if not bool(step.action_masks.gather(1, step.actions[:, None]).all()):
             raise ValueError("Rollouts require legal behavior actions")
-        for values in (step.rewards, step.old_log_probs, step.entropy, step.values):
+        for values in (
+            step.rewards,
+            step.old_log_probs,
+            step.entropy,
+            step.values,
+            step.next_values,
+        ):
             if values is not None and not bool(torch.isfinite(values).all()):
                 raise ValueError(
                     "Rollout rewards, log probabilities, entropy and values must be finite"
                 )
+        if step.next_values is not None and bool((step.next_values[step.terminated] != 0).any()):
+            raise ValueError("Naturally terminated transitions require zero successor value")
         for name, target in self._storage.items():
             target[self.position].copy_(getattr(step, name).detach())
         self._end_reasons.append(tuple(step.end_reasons))
@@ -145,10 +164,24 @@ class RolloutBuffer:
 
     def tensors(self, device: str = "cpu") -> dict[str, Tensor | None]:
         """Return independent copies of the populated prefix in time-major order."""
-        return {"values": None} | {
+        return {"values": None, "next_values": None} | {
             name: values[: self.position].to(device=device, copy=True)
             for name, values in self._storage.items()
         }
+
+    def returns(self, *, gamma: float = 1.0) -> Tensor:
+        """Compute discounted targets from the stored final and horizon predictions."""
+        stop = slice(self.position)
+        successors = self._storage.get("next_values")
+        next_values = successors[stop] if successors is not None else None
+        return discounted_returns(
+            self._storage["rewards"][stop],
+            self._storage["terminated"][stop],
+            self._storage["truncated"][stop],
+            gamma=gamma,
+            truncation_values=next_values,
+            horizon_values=next_values[-1] if self.position and next_values is not None else None,
+        )
 
     def flatten(self, device: str = "cpu", *, for_training: bool = False) -> dict:
         """Flatten filled rows in time-then-slot order, preserving policy provenance."""

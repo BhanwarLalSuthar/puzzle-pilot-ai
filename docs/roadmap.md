@@ -19,7 +19,8 @@
 | 6D | Independent v1.0 evaluation, portable inference model, and future benchmark configuration | Complete, awaiting review |
 | 7A | Gymnasium environment, sparse rewards, reproducible reset, and supervised parity | Complete, awaiting review |
 | 7B | Synchronous rollout storage, masked sampling, discounted returns, and reward sparsity analysis | Complete, awaiting review |
-| 7C | Actor-Critic and masked PPO research | Pending |
+| 7C | Actor-Critic transfer, critic diagnostics, value-aware rollouts, and CPU/CUDA profiling | Complete, awaiting review |
+| 7D | Masked PPO research | Pending |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |

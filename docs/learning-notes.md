@@ -121,3 +121,11 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - Sparse terminal rewards make discovery the first challenge. At 8×8, stochastic V2-D observed 226 solves in 500 training-layout episodes. The two uninformed policies observed zero in their matched runs.
 - Monte Carlo returns carry a terminal signal backward through a completed episode. At a discount below 1 the signal shrinks with distance. Early dead ends receive less attenuation than late dead ends.
 - Measure rollout throughput through the whole loop. Faster model inference can have little effect when the CPU spends most of its time executing environments and encoding observations.
+
+## Phase 7C
+
+- The state-value function averages future return under a policy. A board can have several legal actions with different outcomes, so a value estimate and a move probability describe different quantities.
+- Global average and max pooling let one critic read several board sizes while the actor keeps cell-level logits. Sharing the convolutional features avoids a second backbone pass.
+- The copied actor starts with its original greedy behavior. The critic starts near zero under an independent seed. Separate backward checks show which head and shared layers receive gradients.
+- The collector can reuse the next decision's value for a continuing board. A terminal board contributes zero, and a truncated board uses its own saved final features.
+- A CPU rollout replica can receive both heads from a CUDA instance at a collection boundary. Identify the copied tensors in the resulting rollout so their log probabilities and values can be associated with the correct behavior policy.

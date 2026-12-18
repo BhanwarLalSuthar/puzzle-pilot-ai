@@ -1,0 +1,13 @@
+{
+  "actor": {
+    "name": "PuzzlePilot-Net V1",
+    "input_channels": 10,
+    "hidden_channels": 64,
+    "residual_blocks": 4,
+    "groups": 8,
+    "feature_schema_version": 1,
+    "seed": 42
+  },
+  "critic_hidden": 64,
+  "critic_seed": 43
+}

@@ -33,6 +33,8 @@ class PolicyOutput:
 class RolloutPolicy:
     """Apply a masked uniform law or a frozen model with a private sampling RNG."""
 
+    has_values = False
+
     def __init__(
         self,
         identity: PolicyIdentity,
@@ -69,7 +71,8 @@ class RolloutPolicy:
             legal = torch.from_numpy(masks).to(self.device)
             inputs = torch.from_numpy(features).to(self.device) if self._model is not None else None
         with timing("inference"):
-            logits = self._model(inputs) if self._model is not None else None
+            outputs = self._model(inputs) if self._model is not None else None
+            logits, values = outputs if self.has_values else (outputs, None)
         with timing("sampling"):
             if logits is None:
                 counts = legal.sum(1)
@@ -98,8 +101,13 @@ class RolloutPolicy:
                 actions.cpu(),
                 log_probs.float().cpu(),
                 entropy.float().cpu(),
+                values=values.float().cpu() if values is not None else None,
                 probabilities=probs.cpu() if details else None,
                 categorical_entropy=categorical_entropy.cpu()
                 if details and categorical_entropy is not None
                 else None,
             )
+
+    def predict_values(self, observations: Tensor, *, profile: Profile | None = None) -> Tensor:
+        """Report an unsupported value request on a policy with no critic."""
+        raise RuntimeError("This rollout policy has no critic")

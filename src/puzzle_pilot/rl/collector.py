@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 
@@ -105,30 +105,69 @@ class RolloutCollector:
         profile: Profile | None = None,
     ) -> RolloutBuffer:
         """Fill an empty rectangular buffer, resetting only finished slots."""
+        with_values = self._policy.has_values
+        identity = self._policy.identity
         buffer = (
             buffer
             if buffer is not None
             else RolloutBuffer(
-                horizon, self.vector.num_envs, self.vector.board_size, self._policy.identity
+                horizon,
+                self.vector.num_envs,
+                self.vector.board_size,
+                identity,
+                store_values=with_values,
+                store_next_values=with_values,
             )
         )
         if (
             buffer.position
-            or buffer.policy != self._policy.identity
+            or buffer.policy != identity
             or buffer.capacity != horizon
             or buffer.num_envs != self.vector.num_envs
             or buffer.board_size != self.vector.board_size
+            or buffer.value_fields != (with_values, with_values)
         ):
             raise ValueError("Supply an empty buffer with the matching policy and dimensions")
         timing = profile or nullcontext
         if all(number < 0 for number in self._episode_numbers):
             with timing("environment"):
                 self.reset_slots(self.vector.slots)
-        for _ in range(horizon):
+        pending = None
+        for tick in range(horizon):
             transition = self.advance(profile=profile)
+            if identity != self._policy.identity:
+                raise RuntimeError("Synchronize the policy replica between rollouts")
             with timing("buffer"):
-                buffer.add(transition.buffer_row(), self._policy.identity)
+                row = transition.buffer_row()
+                if pending is not None:
+                    live = ~(pending.terminated | pending.truncated)
+                    pending.next_values[live] = row.values[live]
+                    buffer.add(pending, identity)
+                if not with_values:
+                    buffer.add(row, identity)
+            if with_values:
+                last = tick + 1 == horizon
+                pending = self._value_row(row, last, profile)
+                if identity != self._policy.identity:
+                    raise RuntimeError("Synchronize the policy replica between rollouts")
+                if last:
+                    with timing("buffer"):
+                        buffer.add(pending, identity)
             if completed := transition.completed_slots:
                 with timing("environment"):
                     self.reset_slots(completed)
         return buffer
+
+    def _value_row(self, row: RolloutStep, last: bool, profile: Profile | None) -> RolloutStep:
+        """Evaluate true boundary observations and defer ordinary successors one tick."""
+        if row.values is None:
+            raise ValueError("The actor-critic policy must return current values")
+        timing = profile or nullcontext
+        with timing("bootstrap"):
+            next_values = torch.zeros_like(row.values)
+            needed = ~row.terminated if last else row.truncated
+            if bool(needed.any()):
+                next_values[needed] = self._policy.predict_values(
+                    row.next_observations[needed], profile=profile
+                )
+        return replace(row, next_values=next_values)

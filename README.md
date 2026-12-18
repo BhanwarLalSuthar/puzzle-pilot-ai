@@ -295,6 +295,16 @@ The checker passed at every supported size. Frozen V2-D reproduced **360/500** v
 
 The demo collects **2,048 real transitions** at 32 environments and 64 steps, then reproduces the **360/500** frozen V2-D validation result with batched inference. The matched reward study collected **10,000 completed episodes and 49,252 transitions** on training layouts. Across equal episode budgets by size, uniform legal solved **2.00%**, random V1 solved **1.28%**, stochastic V2-D solved **71.32%**, and greedy V2-D solved **91.60%**. Open `experiments/phase7b/rollout_analysis.html` to compare returns, inspect recorded trajectories, and see all 45 throughput cases. [Rollout contract and findings](docs/architecture.md#reinforcement-learning-rollouts-phase-7b)
 
+## Inspect the initialized Actor-Critic
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo_actor_critic.py
+.\.venv\Scripts\python.exe scripts\verify_actor_transfer.py
+.\.venv\Scripts\python.exe scripts\benchmark_actor_critic.py
+```
+
+The Actor-Critic reuses the spatial policy backbone and adds a pooled value head. It has **310,210 parameters** and emits raw action logits and one scalar value per board. The pretrained actor reproduced **360/500** validation solves and all **3,164** archived actions. Value-aware collection records current and successor values in the same time-major rollout buffer. The artifact in `experiments/phase7c/pretrained_actor_untrained_critic.pt` contains a pretrained actor and a freshly initialized critic. The verification and benchmark JSON files record the measured results. [Architecture and value targets](docs/architecture.md#actor-critic-initialization-and-rollout-values-phase-7c)
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -316,7 +326,8 @@ The demo collects **2,048 real transitions** at 32 environments and 64 steps, th
 | 6D | Independent final supervised evaluation, portable inference export, and RL benchmark configuration | Complete, awaiting review |
 | 7A | Fixed-size Gymnasium environments, sparse rewards, and validation parity | Complete, awaiting review |
 | 7B | Masked policy sampling, rollout collection, return diagnostics, and CPU/CUDA benchmarking | Complete, awaiting review |
-| 7C | Actor-Critic and PPO with legal action masking | Pending |
+| 7C | Actor-Critic architecture, frozen actor transfer, and rollout values | Complete, awaiting review |
+| 7D | PPO with legal action masking | Pending |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |

@@ -612,3 +612,55 @@ The 32-slot, 64-step CPU buffers use 2.64 MiB at size 4, 5.84 MiB at size 6, and
 ### Future Actor-Critic integration
 
 Start with size-homogeneous CPU collection at `B=32` and `T=64`, and keep `gamma=1.0` for the initial short-episode baseline. Use a stochastic behavior policy and compute action log probabilities from the recorded masks. A future critic supplies the missing live and truncated values. Profile collection again once each policy forward also computes values.
+
+## Actor-Critic initialization and rollout values (Phase 7C)
+
+The actor assigns scores to cells. The critic estimates the expected remaining return under the policy that will act on the board. A shared convolutional trunk computes a spatial representation once for the two readouts. The existing supervised model exposes the trunk through `forward_features()` and keeps its original parameter names and logits interface.
+
+```mermaid
+flowchart LR
+    Input["Board features B × 10 × N × N"] --> Shared["Spatial stem and four residual blocks"]
+    Shared --> Actor["1 × 1 actor head"]
+    Actor --> Logits["Raw logits B × N²"]
+    Logits --> Policy["Legal mask and categorical distribution"]
+    Shared --> Pool["Global average and maximum pooling"]
+    Pool --> Hidden["Concatenate and apply Linear 128 → 64 + ReLU"]
+    Hidden --> Value["Linear 64 → 1 · values B"]
+```
+
+The shared backbone has **301,824** parameters, the actor head **65**, and the critic **8,321**. The combined model has **310,210** parameters (**1,240,840 FP32 bytes**). The single-cell pooling outputs reduce each of the 64 channels independently. The critic uses the pooled average and maximum together. Its final scalar is unconstrained. The expected undiscounted return under the current terminal rewards lies in `[-1, 1]`, and initial predictions can lie outside that interval.
+
+Random initialization retains the supervised actor initialization strategy. Transfer validates the portable V2-D files and copies the source actor into independent storage. The critic has its own local RNG and defaults to seed 43. Its hidden layer uses Kaiming initialization for ReLU. Its output uses a normal distribution with standard deviation `0.01 / sqrt(critic_hidden)` and zero bias, to start near zero while preserving a gradient path to the shared features. Constructors preserve the caller's random stream.
+
+`get_action_and_value` either samples from the masked distribution or reevaluates supplied legal actions. In both cases it returns action IDs, selected-action log probabilities, entropy and values. Reevaluation retains the autograd graph. Explicit greedy evaluation uses the actor path and remains ineligible for PPO minibatches.
+
+The inference replica owns an independent copy of both heads and the backbone. Synchronize it at a rollout boundary by copying the canonical instance's tensors and updating the tensor-derived policy version. Whole rollouts use one version. The tensor-only checkpoint stores the actor architecture, critic dimensions and seed, construction provenance, feature-schema version, and policy fingerprint. The retained checkpoint represents a pretrained actor with an untrained critic.
+
+The buffer stores detached `values` and `next_values` with shape `(T, B)`. A continuing transition takes its successor estimate from the next policy forward on the same episode. Natural termination uses zero. External truncation and a live final horizon step use a value-only pass on the true post-step observation. Reset observations belong to the new episode. Policies without a critic retain absent value fields, and live return calculations still require explicit values.
+
+The CUDA validation run matched **360/500** solves and **3,164/3,164** archived actions, with exact raw logits on every visited state. CPU and CUDA transfer checks on recorded board observations also matched probabilities and selected log probabilities exactly on each device. Checkpoint round trips were bitwise identical when evaluated on the same device. With TF32 disabled, the synchronized CPU and CUDA instances differed by at most **1.05e-5** in logits and **2.33e-8** in value on the measured validation batch. Backward checks connected the backbone and actor head for an actor-only objective, the backbone and critic for a critic-only objective, and all groups for a combined objective. Every measured gradient was finite and parameters remained unchanged.
+
+Across **160 complete stochastic V2-D training episodes** and **911 states**, the critic predicted a mean of **0.01386** with population standard deviation **0.00660**, ranging from **−0.00469** to **0.03198**. The mean episode return was **0.425**, MSE against completed-episode Monte Carlo returns was **0.98763**, MAE was **0.99370**, and explained variance was **0.00180**. These measurements characterize an untrained critic. The targets use the observed terminal rewards.
+
+### Measured Actor-Critic performance
+
+The microbenchmark covered all 30 combinations of device, board size and batch size, with nine timed repetitions after three warmups. Inputs were resident on the device. On 8×8 with batch 32, the synchronized median latencies were:
+
+| Device | Actor (ms) | Critic (ms) | Both (ms) | Masked sample (ms) | Forward and backward (ms) |
+|---|---:|---:|---:|---:|---:|
+| CPU | 15.88 | 11.28 | 14.00 | 14.46 | 75.50 |
+| CUDA | 6.58 | 5.12 | 10.83 | 18.46 | 48.91 |
+
+At 8×8 and batch 128, combined forward throughput was **3,173 samples/s on CPU** and **18,034 samples/s on CUDA**. CUDA peaked at **108.69 MiB allocated** and **148.00 MiB reserved** across microbenchmarks. Reserved memory measures the allocator's cache and live allocations.
+
+Collection covered **86,016 timed transitions** across 18 cases using two 64-step rollouts per case after warmup. At 32 slots the median results were:
+
+| Board | CPU transitions/s | CUDA transitions/s | CPU episodes/s | CUDA episodes/s |
+|---|---:|---:|---:|---:|
+| 4×4 | 1,096 | 580 | 275 | 145 |
+| 6×6 | 974 | 895 | 170 | 156 |
+| 8×8 | 932 | 597 | 124 | 80 |
+
+At size 8 and 32 slots, CPU profiling measured 22.07 ms of environment work, 17.89 ms of model inference, 1.22 ms of buffer copying, and 2.33 ms of critic boundary work per vector step. CUDA profiling measured 21.16, 6.57, 1.12, and 1.40 ms respectively, with 1.78 ms of transfers. The profiles come from separate short runs and the boundary timings include their own transfers. The default size-8 buffer occupies **10.34 MiB**. CUDA collection peaked at **72.57 MiB allocated** and **148.00 MiB reserved**, measured after the microbenchmarks on the same process.
+
+For the initial PPO baseline, use **32 CPU slots × 64 steps** and keep the existing count of 2,048 transitions per rollout. CPU collection led at 32 slots on all measured sizes. At 64 slots, CPU led on sizes 4 and 6, while CUDA led on size 8 at **1,178 transitions/s** versus **1,007**. Recheck those larger cases under matching sample budgets once PPO adds optimization and periodic replica synchronization.

@@ -46,6 +46,10 @@ class PuzzlePolicyNetwork(nn.Module):
 
     def forward(self, features: Tensor) -> Tensor:
         """Map a float32 batch of square board observations to raw cell logits."""
+        return self.head(self.forward_features(features)).flatten(1)
+
+    def forward_features(self, features: Tensor) -> Tensor:
+        """Encode observable boards with the original shared convolutional layers."""
         if not isinstance(features, Tensor):
             raise TypeError("features must be a torch.Tensor")
         if (
@@ -60,7 +64,7 @@ class PuzzlePolicyNetwork(nn.Module):
             raise TypeError("features must have dtype float32")
         if features.device != self.head.weight.device:
             raise ValueError("features and model must be on the same device")
-        return self.head(self.trunk(self.stem(features))).flatten(1)
+        return self.trunk(self.stem(features))
 
     def trainable_parameter_count(self) -> int:
         """Return the number of registered trainable scalars."""
