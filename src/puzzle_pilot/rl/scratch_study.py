@@ -263,10 +263,13 @@ def episode_summary(rows: list[dict]) -> dict:
     }
 
 
-def evaluate_size(model: PuzzleActorCritic, source: PuzzleSource, seed: int | None) -> dict:
+def evaluate_size(
+    model: PuzzleActorCritic, source: PuzzleSource, seed: int | None, *, replay: bool = False
+) -> dict:
     if source.split != "validation":
         raise ValueError("Scratch evaluations require development validation layouts")
     digest = sha256()
+    actions = {}
     paths: dict[int, list[float]] = {}
     entropy = []
 
@@ -276,6 +279,9 @@ def evaluate_size(model: PuzzleActorCritic, source: PuzzleSource, seed: int | No
 
         def observe(t, active):
             output = t.policy
+            if replay:
+                for slot, action in zip(t.slots, output.actions.tolist(), strict=True):
+                    actions.setdefault(active[slot], []).append(action)
             entropy.extend(output.categorical_entropy.tolist())
             for tensor in (output.actions, output.values, output.categorical_entropy):
                 digest.update(tensor.numpy().tobytes())
@@ -287,6 +293,9 @@ def evaluate_size(model: PuzzleActorCritic, source: PuzzleSource, seed: int | No
             collector, source.puzzle_indices, on_step=observe, details=True
         )["episodes"]
 
+    if replay:
+        for i, row in enumerate(rows):
+            row["actions"] = actions[i]
     result = {
         "outcomes": rows,
         "predictions_sha256": digest.hexdigest(),
@@ -307,6 +316,7 @@ def validation(
     groups: tuple[float, dict[int, dict]],
     *,
     endpoint: bool,
+    replay: bool = False,
 ) -> dict:
     threshold, metadata = groups
     results = {}
@@ -314,7 +324,7 @@ def validation(
         if not mode:
             continue
         samples = {
-            str(n): {str(s): evaluate_size(model, source, s) for s in mode}
+            str(n): {str(s): evaluate_size(model, source, s, replay=replay) for s in mode}
             for n, source in sources.items()
         }
         by_size = {

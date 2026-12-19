@@ -348,6 +348,7 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 | 7E.1 | [Controlled PPO stabilization](docs/phase7e1.md) | Complete, awaiting review |
 | 7E.2 | [Reference regularization and critic isolation](docs/phase7e2.md) | Complete, awaiting review |
 | 7E.3 | [Scratch PPO and fixed curriculum](docs/phase7e3.md) | Complete, awaiting review |
+| 7F | [Full pretrained PPO comparison](docs/phase7f.md) | Complete, awaiting review |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
@@ -358,3 +359,5 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 [Phase 7E.2](docs/phase7e2.md) reused three verified PPO-B controls and completed nine bounded runs. PPO-F combined a 0.1 reference KL penalty with critic feature detachment. It alone cleared both screens at 84% greedy on 6x6 and 70.8% overall, with 65.78% stochastic solves. Its greedy advantage over B remains uncertain. V2-D remains the supervised reference pending review. The local report is `experiments/phase7e2/ppo_preservation_report.html`. Both previous independent tests remain closed and the future RL benchmark is pending.
 
 [Phase 7E.3](docs/phase7e3.md) completed six scratch PPO runs at 122,880 transitions each. Mixed training reached 7.47% final greedy validation and the fixed curriculum reached 3.40%. The 4×4 curriculum rate fell from 39.17% at stage end to 9.17% at the final budget. The report is `experiments/phase7e3/scratch_ppo_comparison.html`.
+
+[Phase 7F](docs/phase7f.md) completed 737,280 pretrained PPO transitions. Greedy validation averaged 71.2% for RL-P1 and 73.0% for RL-P2 against 72.0% for V2-D. The paired interval for P2 includes zero. Stochastic completion rose from 53.33% to 60.64% for P2. The frozen rule selected P2 seed 42 at cycle 60. See `experiments/phase7f/pretrained_ppo_comparison.html` for the local report. Independent evaluation awaits review.

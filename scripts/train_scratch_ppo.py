@@ -19,6 +19,7 @@ from puzzle_pilot.evaluation.held_out_run import model_fingerprint
 from puzzle_pilot.rl import scratch_study as study
 from puzzle_pilot.rl.actor_critic_checkpoints import save_actor_critic
 from puzzle_pilot.rl.ppo_checkpoint import restore_ppo, save_ppo
+from puzzle_pilot.rl.ppo_config import PPOConfig
 from puzzle_pilot.rl.ppo_trainer import PPOTrainer
 from puzzle_pilot.rl.puzzle_source import DEVELOPMENT_DATASET, SIZES, PuzzleSource
 from puzzle_pilot.training.experiment import configure
@@ -27,13 +28,13 @@ from puzzle_pilot.training.run_files import run_lock, write_json
 ROOT = Path("experiments/phase7e3")
 
 
-def audit() -> dict:
+def audit(root_dir=ROOT) -> dict:
     """Snapshot protected files without opening held-out benchmark payloads."""
     paths = [
         Path("datasets/v0.1"),
         DEVELOPMENT_DATASET,
         Path("artifacts/puzzlepilot_v2_d"),
-        *(p for p in ROOT.parent.iterdir() if p.is_dir() and p != ROOT),
+        *(p for p in root_dir.parent.iterdir() if p.is_dir() and p != root_dir),
     ]
     return {
         p.as_posix(): [p.stat().st_size, p.stat().st_mtime_ns]
@@ -69,8 +70,10 @@ def endpoints_signature(validation: dict) -> dict:
     }
 
 
-def run(arm: str, seed: int, protocol: dict, train, valid, groups) -> dict:
-    path = ROOT / arm / str(seed)
+def run(
+    arm: str, seed: int, protocol: dict, train, valid, groups, *, root=ROOT, study=study
+) -> dict:
+    path = root / arm / str(seed)
     path.mkdir(parents=True, exist_ok=True)
     if (path / "summary.json").exists():
         return read_json(path / "summary.json")
@@ -78,15 +81,18 @@ def run(arm: str, seed: int, protocol: dict, train, valid, groups) -> dict:
     prior_attempt = (path / "config.json").exists()
     freeze(path / "config.json", mp)
     order = mp["schedule"]
-    cfg = study.config(seed)
+    cfg = PPOConfig(**mp["config"])
     configure(study.stream(seed, "global"), "cuda")
     begun = perf_counter()
     model = study.initialize(seed)
     initial = model_fingerprint(model)
-    if (model.initialization_mode, model.actor_source_fingerprint) != ("random", None):
+    reference = None
+    if "source_sha256" in protocol:
+        reference = study.verify(model, protocol)
+    elif (model.initialization_mode, model.actor_source_fingerprint) != ("random", None):
         raise ValueError("Scratch run requires randomly initialized weights")
     dataset = protocol["dataset_fingerprint"]
-    provenance = f"phase7e3/{arm}/{seed}/random/{initial}"
+    provenance = protocol.get("source_sha256") or f"phase7e3/{arm}/{seed}/random/{initial}"
     checkpoints = sorted(path.glob("cycle-*.pt"))
     history_path = path / "history.json"
     history = read_json(history_path) if history_path.exists() else []
@@ -109,10 +115,12 @@ def run(arm: str, seed: int, protocol: dict, train, valid, groups) -> dict:
         "parameters": model.parameter_counts(),
         "prediction_fingerprints": endpoints_signature(initial_eval),
     }
+    if reference is not None:
+        identity.update(study.identity(model, initial_eval))
     freeze(path / "initial_identity.json", identity)
     if not (path / "cycle-00.pt").exists():
         save_actor_critic(path / "cycle-00.pt", model)
-    matched = ROOT / study.ARMS[0] / str(seed) / "initial_identity.json"
+    matched = root / study.ARMS[0] / str(seed) / "initial_identity.json"
     if arm != study.ARMS[0] and read_json(matched) != identity:
         raise ValueError("Matched initial tensors or validation predictions differ")
 
@@ -129,24 +137,28 @@ def run(arm: str, seed: int, protocol: dict, train, valid, groups) -> dict:
         write_json(recoveries_path, recoveries)
     if 0 < start < len(order):
         trainer = restore_ppo(
-            checkpoints[-1], train[order[start - 1]], dataset=dataset, source_checkpoint=provenance
+            checkpoints[-1],
+            train[order[start - 1]],
+            dataset=dataset,
+            source_checkpoint=provenance,
+            reference_actor=reference,
         )
         if (
             trainer.completed_rollouts != start
             or trainer.config != cfg
-            or trainer.model.initialization_mode != "random"
-            or trainer.model.actor_source_fingerprint is not None
+            or trainer.model.initialization_mode != model.initialization_mode
+            or trainer.model.actor_source_fingerprint != model.actor_source_fingerprint
             or trainer.version != history[-1]["policy_version"]
         ):
-            raise ValueError("Scratch recovery does not match the run")
+            raise ValueError("PPO recovery does not match the run")
     else:
-        trainer = PPOTrainer(model, cfg, train[order[0]])
+        trainer = PPOTrainer(model, cfg, train[order[0]], reference_actor=reference)
         if (
             trainer.optimizer.state
             or trainer.version != initial
-            or trainer.reference_actor is not None
+            or trainer.reference_actor is not reference
         ):
-            raise ValueError("Expected fresh Adam and the random initialization")
+            raise ValueError("Expected fresh Adam and initial policy")
         trainer.policy.restore_sampling_state(
             torch.Generator().manual_seed(study.stream(seed, "actions")).get_state()
         )
@@ -166,6 +178,8 @@ def run(arm: str, seed: int, protocol: dict, train, valid, groups) -> dict:
         first = tracker.observe(buffer, completed, cycle)
         if row["episodes"] != len(completed) or row["positive"] != sum(e.solved for e in completed):
             raise ValueError("Training terminal metrics disagree with episode ledger")
+        if reference is not None:
+            study.monitor(row, arm, seed, reference, protocol)
         gradients = [step["gradient_norm"] for step in row.pop("minibatches")]
         row.update(
             board_size=n,
@@ -232,20 +246,20 @@ def run(arm: str, seed: int, protocol: dict, train, valid, groups) -> dict:
     return result
 
 
-def train() -> None:
-    ROOT.mkdir(parents=True, exist_ok=True)
-    with run_lock(ROOT):
+def train(*, root=ROOT, study=study) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    with run_lock(root):
         manifest = read_json(DEVELOPMENT_DATASET / "manifest.json")
         inventory = DEVELOPMENT_DATASET / "puzzles.jsonl"
         checksums = read_json(DEVELOPMENT_DATASET / "checksums.json")
-        before = audit()
-        freeze(ROOT / "protected_before.json", before)
+        before = audit(root)
+        freeze(root / "protected_before.json", before)
         protocol = study.protocol(manifest["semantic_fingerprint"])
-        freeze(ROOT / "protocol.json", protocol)
+        freeze(root / "protocol.json", protocol)
         if not torch.cuda.is_available():
-            raise RuntimeError("Phase 7E.3 requires CUDA")
+            raise RuntimeError("PPO study requires CUDA")
         freeze(
-            ROOT / "environment.json",
+            root / "environment.json",
             {
                 "command": [sys.executable, *sys.argv],
                 "platform": platform.platform(),
@@ -266,15 +280,16 @@ def train() -> None:
         groups = study.validation_groups()
         for arm in study.ARMS:
             for seed in study.SEEDS:
-                run(arm, seed, protocol, train_sources, valid, groups)
+                run(arm, seed, protocol, train_sources, valid, groups, root=root, study=study)
         if (
-            audit() != before
+            audit(root) != before
             or sha256_file(inventory) != checksums[inventory.name]
             or sha256_file(DEVELOPMENT_DATASET / "manifest.json") != checksums["manifest.json"]
         ):
             raise RuntimeError("Protected dataset or artifact changes detected")
-        write_json(ROOT / "integrity.json", {"protected_files": len(before), "unchanged": True})
-        write_json(ROOT / "execution.json", {"invocation_seconds": perf_counter() - started})
+        write_json(root / "integrity.json", {"protected_files": len(before), "unchanged": True})
+        if not (root / "execution.json").exists():
+            write_json(root / "execution.json", {"invocation_seconds": perf_counter() - started})
 
 
 def main() -> None:
