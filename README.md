@@ -255,7 +255,7 @@ The portable model lives in `artifacts/puzzlepilot_v2_d/`. Pass a JSON file cont
 
 V2-D solved **348/500 test puzzles (69.60%)** and reached **98.60% top-1** across 6,000 test states. It led forced-move-first by **12.80 percentage points** (paired 95% interval **+8.25 to +17.36**). The preselected V2-D checkpoint remains the final supervised model. [Evaluation protocol and results](docs/architecture.md#independent-final-supervised-evaluation-phase-6d)
 
-The v1.0 test benchmark has been used for final evaluation. Use train and validation for future development and keep its test failures out of future training. The [RL benchmark configuration](configs/datasets/v1.1_rl_benchmark.json) defines a fresh benchmark for later independent evaluation.
+The v1.0 test benchmark has been used for final evaluation. Use train and validation for future development and keep its test failures out of future training. The [RL benchmark configuration](configs/datasets/v1.1_rl_benchmark.json) defines the v1.1 benchmark consumed in Phase 7G. Keep it closed to development.
 
 ## Run the reinforcement learning environment
 
@@ -349,6 +349,7 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 | 7E.2 | [Reference regularization and critic isolation](docs/phase7e2.md) | Complete, awaiting review |
 | 7E.3 | [Scratch PPO and fixed curriculum](docs/phase7e3.md) | Complete, awaiting review |
 | 7F | [Full pretrained PPO comparison](docs/phase7f.md) | Complete, awaiting review |
+| 7G | [Independent frozen evaluation](docs/phase7g.md) | Complete, awaiting review |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
@@ -356,8 +357,10 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 
 ## Current progress
 
-[Phase 7E.2](docs/phase7e2.md) reused three verified PPO-B controls and completed nine bounded runs. PPO-F combined a 0.1 reference KL penalty with critic feature detachment. It alone cleared both screens at 84% greedy on 6x6 and 70.8% overall, with 65.78% stochastic solves. Its greedy advantage over B remains uncertain. V2-D remains the supervised reference pending review. The local report is `experiments/phase7e2/ppo_preservation_report.html`. Both previous independent tests remain closed and the future RL benchmark is pending.
+[Phase 7E.2](docs/phase7e2.md) reused three verified PPO-B controls and completed nine bounded runs. PPO-F combined a 0.1 reference KL penalty with critic feature detachment. It alone cleared both screens at 84% greedy on 6x6 and 70.8% overall, with 65.78% stochastic solves. Its greedy advantage over B remains uncertain. V2-D remains the supervised reference pending review. The local report is `experiments/phase7e2/ppo_preservation_report.html`. Both previous independent tests remain closed and the RL benchmark was reserved at this stage.
 
 [Phase 7E.3](docs/phase7e3.md) completed six scratch PPO runs at 122,880 transitions each. Mixed training reached 7.47% final greedy validation and the fixed curriculum reached 3.40%. The 4×4 curriculum rate fell from 39.17% at stage end to 9.17% at the final budget. The report is `experiments/phase7e3/scratch_ppo_comparison.html`.
 
-[Phase 7F](docs/phase7f.md) completed 737,280 pretrained PPO transitions. Greedy validation averaged 71.2% for RL-P1 and 73.0% for RL-P2 against 72.0% for V2-D. The paired interval for P2 includes zero. Stochastic completion rose from 53.33% to 60.64% for P2. The frozen rule selected P2 seed 42 at cycle 60. See `experiments/phase7f/pretrained_ppo_comparison.html` for the local report. Independent evaluation awaits review.
+[Phase 7F](docs/phase7f.md) completed 737,280 pretrained PPO transitions. Greedy validation averaged 71.2% for RL-P1 and 73.0% for RL-P2 against 72.0% for V2-D. The paired interval for P2 includes zero. Stochastic completion rose from 53.33% to 60.64% for P2. The frozen rule selected P2 seed 42 at cycle 60. See `experiments/phase7f/pretrained_ppo_comparison.html` for the local report. Phase 7G evaluated the frozen candidate.
+
+[Phase 7G](docs/phase7g.md) consumed 500 independent v1.1 puzzles. Keep V2-D for greedy deployment (384 solves vs 372 for RL-P2). RL-P2 improved sampled completion by 6.54 percentage points. Open `experiments/phase7g/final_rl_evaluation.html` offline. Use `load_artifact(Path("artifacts/puzzlepilot_rl_p2"))` from `puzzle_pilot.evaluation.inference_artifact` for the frozen actor.

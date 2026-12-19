@@ -24,6 +24,8 @@
 | 7E.1 | Controlled PPO stabilization | Complete, awaiting review |
 | 7E.2 | Reference regularization and critic isolation | Complete, awaiting review |
 | 7E.3 | [Scratch PPO and fixed curriculum](phase7e3.md) | Complete, awaiting review |
+| 7F | [Full pretrained PPO comparison](phase7f.md) | Complete, awaiting review |
+| 7G | [Independent frozen evaluation](phase7g.md), v1.1 consumed | Complete, awaiting review |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |

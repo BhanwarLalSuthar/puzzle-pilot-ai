@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 7F (full pretrained PPO comparison) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 7G (independent frozen evaluation) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -32,7 +32,7 @@ Phase 6B initializes each arm from the original V1 tensors with fresh optimizer 
 
 Phase 6C matches the ordered batches across the combined-data conditions within each seed and reports puzzle uncertainty separately from seed variability. The predeclared validation rule selected the final V2-D seed-42 checkpoint for Phase 6D. Its identity and hashes are recorded in `experiments/phase6c/candidate.json`.
 
-Phase 6D records all held-out neural decisions before retrospective scoring, then publishes frozen inference weights separately from the original checkpoint. Regenerate statistics and the dashboard from saved observations. `configs/datasets/v1.1_rl_benchmark.json` defines the future independent RL benchmark with canonical exclusion of both prior datasets and future development boards. Its generation and evaluation remain pending.
+Phase 6D records all held-out neural decisions before retrospective scoring, then publishes frozen inference weights separately from the original checkpoint. Regenerate statistics and the dashboard from saved observations. `configs/datasets/v1.1_rl_benchmark.json` defines the future independent RL benchmark with canonical exclusion of both prior datasets and future development boards. Phase 7G consumed this benchmark.
 
 Phase 7A wraps `PuzzleBoard` in a fixed-size Gymnasium environment with the same observable feature encoder and legal masks. Train layouts supply the default source. Validation layouts require explicit selection. Sparse rewards depend on observable outcomes. Preserve the physical board observation and mask at truncation, and keep episode boundaries separate from board status. The portable V2-D reference reproduced 360/500 validation solves through the environment.
 
@@ -48,7 +48,8 @@ Phase 7E.2 reuses verified PPO-B controls for the [factorial study](docs/phase7e
 
 Phase 7E.3 trains paired random initializations using the [frozen scratch PPO protocol](docs/phase7e3.md). Preserve 24,576 real transitions per size, independent live size buckets, CPU sampling and shared-gradient FP32 CUDA PPO. Only v1.0 training geometry enters rollout collection. Replay the final checkpoints on development validation and keep completed-return critic diagnostics outside PPO. Recovery resets all size buckets. Further experiments require owner review.
 
-Phase 7F completed the [pretrained comparison](docs/phase7f.md). Preserve six final budgets, their paired validation outcomes and the fixed selection rule. RL-P2 seed 42 at cycle 60 is the RL candidate in `experiments/phase7f/candidate.json`. V2-D remains the supervised reference. Intermediate best checkpoints are exploratory. The greedy interval includes zero. Leave the independent benchmark unopened and ungenerated pending owner review.
+Phase 7F completed the [pretrained comparison](docs/phase7f.md). Preserve six final budgets, their paired validation outcomes and the fixed selection rule. RL-P2 seed 42 at cycle 60 is the RL candidate in `experiments/phase7f/candidate.json`. V2-D remains the supervised reference. Intermediate best checkpoints are exploratory. The greedy interval includes zero.
+Phase 7G completed the [independent evaluation](docs/phase7g.md). Preserve the consumed v1.1 benchmark and all recorded outcomes. Exclude its puzzles and failures from training, tuning and selection. Keep V2-D as the deployment reference and RL-P2 seed 42 cycle 60 as the frozen RL candidate. Use development boards for future work. Further experiments require owner review.
 
 ## Hardware and resource limits
 
@@ -66,7 +67,7 @@ Phase 7F completed the [pretrained comparison](docs/phase7f.md). Preserve six fi
 4. Custom neural network architecture.
 5. Supervised learning primitives (5A), followed by full training (5B) and evaluation (5C).
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
-7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), and full pretrained comparison (7F).
+7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
 8. Playwright browser automation against only our own local puzzle environment.
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.
