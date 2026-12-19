@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 7H.2 (search benchmarking and deployment selection) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 8A (local human play) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -53,7 +53,9 @@ Phase 7G completed the [independent evaluation](docs/phase7g.md). Preserve the c
 
 Phase 7H.1 adds [neural-guided search](docs/phase7h1.md). Keep occupancy keys, rankings and exhausted states private to one search on one oriented layout and policy. Verify completions by engine replay. Only unrestricted, fully exhausted DFS or MRV may prove unsolvability. Preserve the bounded 25-puzzle v1.0 validation smoke results as implementation checks. Keep all consumed benchmarks closed and wait for owner review before further experiments.
 
-Phase 7H.2 freezes the [search deployment choices](docs/phase7h2.md) on v1.0 validation and consumes the canonically isolated v1.2_search benchmark. Use the version-controlled CPU deployment profile, retain separate neural and fallback counts, and preserve all independent results. Wait for owner review before Phase 8.
+Phase 7H.2 freezes the [search deployment choices](docs/phase7h2.md) on v1.0 validation and consumes the canonically isolated v1.2_search benchmark. Use the version-controlled CPU deployment profile, retain separate neural and fallback counts, and preserve all independent results.
+
+Phase 8A adds [local human play](docs/phase8a.md). Keep Vite and the single-process API on loopback. Generate fresh, unique boards and preserve the canonical exclusions for all consumed tests. Only PuzzleBoard can authorize changes or declare completion. Preserve revision checks and the [observable DOM contract](docs/browser-contract.md). Keep notes in React and answers out of responses and markup. Run the frontend checks in README.md when editing web/. Wait for owner review before Phase 8B.
 
 ## Hardware and resource limits
 
@@ -73,7 +75,7 @@ Phase 7H.2 freezes the [search deployment choices](docs/phase7h2.md) on v1.0 val
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
 7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
-8. Playwright browser automation against only our own local puzzle environment.
+8. Local Regional Queens application (8A), followed by Playwright automation confined to it (8B).
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.
 11. Benchmarking, deployment, and documentation.

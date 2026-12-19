@@ -5,6 +5,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
 - `solvers`: expert search, bounded counting, and action replay.
 - `generation`: seeded planting, connected region growth, uniqueness checks, and canonical layout identity.
+- `api` serves local human play over the generator and engine. The separate React client lives in `web/`.
 - `data`: observable feature encoding, verified policy targets, sampling, dataset integrity, and PyTorch loading.
 - `models`: PuzzlePilot-Net V1 and legal action masking.
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
@@ -790,3 +791,24 @@ The benchmark runner is outside the search package. It keeps the size-stratified
 evaluation, checkpointed measurement records and interactive report out of the
 runtime path. The consumed benchmark is excluded from further selection.
 See the [benchmark protocol and evidence](phase7h2.md).
+
+## Local play (Phase 8A)
+
+Vite serves the client on loopback and forwards relative API requests to one
+Uvicorn worker. FastAPI runs the bounded generator in a synchronous route
+outside the session lock. The generator checks uniqueness and rejects consumed
+layout identities. Only the empty PuzzleBoard enters the session store.
+The engine reports dead ends from the current mask. Play never calls the
+neural ranking or search deployment paths.
+
+For each change the server locks the store, checks the supplied revision,
+applies the move or history operation, and builds a response from an explicit
+list of public fields. Board copies share immutable geometry. A rejected move
+leaves history, counters and revision intact. The lock covers only short
+operations. The in-memory sessions belong to this process and disappear on exit.
+
+React renders each accepted snapshot, computes edges from adjacent region IDs,
+and keeps the clock, focus, notes and theme local. A request in progress blocks
+further moves and creation. A stale revision triggers a read before another
+move can be made. See [API and measurements](phase8a.md) and the
+[observable browser interface](browser-contract.md).

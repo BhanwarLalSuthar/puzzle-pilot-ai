@@ -10,7 +10,7 @@ Learning goals include constraint modeling, search and solver design, supervised
 
 ## Architecture
 
-The `src/puzzle_pilot` package contains the puzzle environment, solver, generator, NumPy data preparation, models, training, evaluation, reinforcement learning and neural-guided search. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions. Later phases may add a local browser interface and a FastAPI/Next.js dashboard.
+The `src/puzzle_pilot` package contains the puzzle environment, solver, generator, NumPy data preparation, models, training, evaluation, reinforcement learning, neural-guided search and local play API. The React client lives in `web/`. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions.
 
 ## Technology stack
 
@@ -18,7 +18,7 @@ The `src/puzzle_pilot` package contains the puzzle environment, solver, generato
 
 Phase 7A adds base Gymnasium for the reinforcement learning environment and its API checker.
 
-**Planned later:** Playwright for local browser automation, OpenCV for vision, FastAPI for a service, and Next.js for a dashboard. These are intentionally not installed in Phase 0.
+Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Playwright for local browser automation, OpenCV for vision and the Next.js dashboard remain future work.
 
 ## Windows installation
 
@@ -35,6 +35,36 @@ python -m venv .venv
 The CUDA-enabled PyTorch wheel bundles the CUDA runtime libraries it needs. Install and maintain a sufficiently recent NVIDIA display driver; do not install the standalone CUDA Toolkit for this project. The system CUDA version shown by `nvidia-smi` is the driver's supported CUDA level and can differ from the runtime bundled in PyTorch. The project targets Python 3.14 and must use a matching Windows wheel; if the requested wheel is unavailable from the official index, do not substitute a CPU build silently.
 
 The pinned direct dependencies include NumPy 2.5.5, PyTorch 2.11.0, Gymnasium 1.4.0, pytest 9.2.0, and Ruff 0.17.7. Install the CUDA-enabled PyTorch wheel with the explicit command above before installing the requirements files, so pip recognizes the installed CUDA build. The driver currently reports CUDA 13.2 support. PyTorch uses its bundled CUDA 12.8 runtime.
+
+## Play Regional Queens locally
+
+Use Python 3.14 with the existing virtual environment and Node.js 22.19.0. From the repository root, install the application dependencies once, then run the launcher.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+npm.cmd --prefix web ci
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_local_app.ps1
+```
+
+Open [PuzzlePilot](http://127.0.0.1:5173/) or a [repeatable 6×6 puzzle](http://127.0.0.1:5173/?size=6&seed=8). Click a square or use the arrow keys and Enter or Space. Change size to start a new puzzle. Press Ctrl+C in the launcher to stop both services. Refreshing the page starts a fresh session. No local datasets, model files or GPU are needed for play.
+
+For separate terminals, run one command in each from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn puzzle_pilot.api.app:app --app-dir src --host 127.0.0.1 --port 8000
+npm.cmd --prefix web run dev
+```
+
+Check [API health](http://127.0.0.1:8000/api/health). The frontend proxies `/api` to this single local process. Keep both ports on loopback. See the [Phase 8A notes](docs/phase8a.md) and [DOM contract](docs/browser-contract.md).
+
+### Frontend checks
+
+```powershell
+npm.cmd --prefix web run lint
+npm.cmd --prefix web run typecheck
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+```
 
 ## Verify the environment
 
@@ -365,12 +395,15 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 7G | [Independent frozen evaluation](docs/phase7g.md) | Complete, awaiting review |
 | 7H.1 | [Neural-guided search and validation smoke check](docs/phase7h1.md) | Complete, awaiting review |
 | 7H.2 | [Search benchmarking, independent verification, and deployment selection](docs/phase7h2.md) | Complete, awaiting review |
-| 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
+| 8A | [Local Regional Queens application](docs/phase8a.md) | Complete, awaiting review |
+| 8B | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 8A](docs/phase8a.md) adds human play from 4×4 through 8×8, with engine-validated moves, notes, history, a timer and light and dark themes. The browser has no solver integration.
 
 [Phase 7H.2](docs/phase7h2.md) benchmarked 17 configurations on all 500 v1.0 validation puzzles. Classical MRV and V2-D hybrid each solved 500/500 on the fresh v1.2_search benchmark, at median CPU latencies of 2.24 ms and 8.68 ms. The deployment profile defaults to classical MRV. The optional V2-D top-3 cascade solved 482 independently before classical fallback recovered the other 18. Open `experiments/phase7h2/search_benchmark.html` for the offline report.
 

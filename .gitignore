@@ -51,3 +51,12 @@ Desktop.ini
 !.vscode/
 !.vscode/settings.json
 artifacts/puzzlepilot_rl_p2/
+
+# Local web development and browser checks
+web/node_modules/
+web/dist/
+web/coverage/
+web/.vite/
+*.tsbuildinfo
+*.tmp
+experiments/phase8a/screenshots/
