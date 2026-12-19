@@ -40,6 +40,7 @@ class PuzzlePilotEnv(gym.Env[Observation, int]):
     Reset with an optional eligible `options={"puzzle_index": index}`. Malformed
     actions raise ValueError. Step before reset or after an episode ends raises
     RuntimeError. The mask describes the board even after failure or truncation.
+    A dedicated puzzle seed keeps layout draws independent of Gymnasium reset seeds.
     """
 
     metadata = {"render_modes": ["ansi"], "render_fps": 1}
@@ -53,6 +54,7 @@ class PuzzlePilotEnv(gym.Env[Observation, int]):
         max_episode_steps: int | None = None,
         rewards: RewardConfig = DEFAULT_REWARDS,
         render_mode: str | None = None,
+        puzzle_seed: int | None = None,
     ) -> None:
         if not is_integer(board_size) or board_size not in SIZES:
             raise ValueError("Board size must be an integer from 4 through 8")
@@ -74,6 +76,7 @@ class PuzzlePilotEnv(gym.Env[Observation, int]):
             raise ValueError("Puzzle source and environment must have the same board size")
         self._step_limit = max_episode_steps
         self._rewards = rewards
+        self._puzzle_rng = None if puzzle_seed is None else np.random.default_rng(puzzle_seed)
         self.render_mode = render_mode
         self.action_space = spaces.Discrete(self.board_size**2)
         self.observation_space = spaces.Box(
@@ -101,7 +104,8 @@ class PuzzlePilotEnv(gym.Env[Observation, int]):
         super().reset(seed=seed)
         if board is None:
             indices = self._source.puzzle_indices
-            board = self._source.empty_board(indices[int(self.np_random.integers(len(indices)))])
+            rng = self.np_random if self._puzzle_rng is None else self._puzzle_rng
+            board = self._source.empty_board(indices[int(rng.integers(len(indices)))])
         self._board = board
         self._episode_step = 0
         self._end_reason = None

@@ -21,7 +21,9 @@
 | 7B | Synchronous rollout storage, masked sampling, discounted returns, and reward sparsity analysis | Complete, awaiting review |
 | 7C | Actor-Critic transfer, critic diagnostics, value-aware rollouts, and CPU/CUDA profiling | Complete, awaiting review |
 | 7D | GAE, clipped PPO, bounded updates, checkpoint recovery and diagnostics | Complete, awaiting review |
-| 7E | Follow-up PPO experiments | Pending |
+| 7E.1 | Controlled PPO stabilization | Complete, awaiting review |
+| 7E.2 | Reference regularization and critic isolation | Complete, awaiting review |
+| 7E.3 | [Scratch PPO and fixed curriculum](phase7e3.md) | Complete, awaiting review |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |

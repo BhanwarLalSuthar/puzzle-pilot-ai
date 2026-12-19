@@ -40,7 +40,7 @@ def table(caption: str, headings: str, rows: list) -> str:
     )
 
 
-def chart(title: str, x: list, series: dict, axis: str) -> str:
+def chart(title: str, x: list, series: dict, axis: str, *, ticks: list | None = None) -> str:
     """Self-contained SVG with a shared linear scale and explicit point readouts."""
     values = [v for line in series.values() for v in line]
     low, high = min(values), max(values)
@@ -62,7 +62,7 @@ def chart(title: str, x: list, series: dict, axis: str) -> str:
             f'<path d="M65 {py(v)}h400" stroke="#dce5ea"/>'
             f'<text x="58" y="{py(v) + 4}" text-anchor="end">{v:.3g}</text>'
         )
-    for v in x:
+    for v in x if ticks is None else ticks:
         svg.append(f'<text x="{px(v)}" y="191" text-anchor="middle">{v:g}</text>')
     svg.append(f'<text x="265" y="214" text-anchor="middle">{axis}</text>')
     legend = []

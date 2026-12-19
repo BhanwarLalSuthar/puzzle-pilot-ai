@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 7E.2 (reference regularization and critic isolation) is awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 7E.3 (scratch PPO and fixed curriculum) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -46,6 +46,8 @@ Phase 7E.1 compares three conditions on seeds 42–44 with ten fresh PPO rollout
 
 Phase 7E.2 reuses verified PPO-B controls for the [factorial study](docs/phase7e2.md). Preserve the frozen V2-D actor, separate KL(current || V2-D) from historical KL(V2-D || current) and keep the behavior KL stop independent. Critic isolation detaches only value-head inputs. Keep completed-return diagnostics outside training. Checkpoint recovery resets environments. Further training requires owner review.
 
+Phase 7E.3 trains paired random initializations using the [frozen scratch PPO protocol](docs/phase7e3.md). Preserve 24,576 real transitions per size, independent live size buckets, CPU sampling and shared-gradient FP32 CUDA PPO. Only v1.0 training geometry enters rollout collection. Replay the final checkpoints on development validation and keep completed-return critic diagnostics outside PPO. Recovery resets all size buckets. Further experiments require owner review.
+
 ## Hardware and resource limits
 
 - Windows with Python 3.14 and Node.js 22.
@@ -62,7 +64,7 @@ Phase 7E.2 reuses verified PPO-B controls for the [factorial study](docs/phase7e
 4. Custom neural network architecture.
 5. Supervised learning primitives (5A), followed by full training (5B) and evaluation (5C).
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
-7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), then reference regularization and critic isolation (7E.2).
+7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), and scratch PPO schedule comparison (7E.3).
 8. Playwright browser automation against only our own local puzzle environment.
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.
