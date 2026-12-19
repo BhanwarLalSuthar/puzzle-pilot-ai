@@ -81,8 +81,12 @@ def place(
     try:
         result.attempted_clicks += 1
         try:
-            target.click()
-            verification_at = perf_counter()
+            click_at = perf_counter()
+            try:
+                target.click()
+            finally:
+                verification_at = perf_counter()
+                result.click_ms.append((verification_at - click_at) * 1000)
             actual = read(page, result, previous=current)
         except TimeoutError:
             result.timeouts += 1

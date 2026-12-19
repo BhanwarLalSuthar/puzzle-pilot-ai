@@ -823,9 +823,7 @@ documented coordinates. An immutable observation reconstructs an independent
 
 The runner accepts a solver callable over a board copy. The default callable
 uses the Phase 7H.2 classical MRV profile. The runner privately replays the
-entire returned sequence before passing it to the executor. A future neural
-planner can supply the same callable while retaining the observation and
-verification boundary.
+entire returned sequence before passing it to the executor.
 
 The executor scopes each cell click to the observed session, revision, active
 tool and empty target. It waits for a settled revision, checks the rendered
@@ -833,3 +831,26 @@ state against its engine prediction and confirms the visible win dialog. A
 timeout triggers a bounded re-observation. An unconfirmed or divergent update
 ends the episode with an observation and a screenshot when the page is
 available. See [Phase 8B](phase8b.md).
+
+## Browser policy integration (Phase 8C)
+
+The Python process owns an `Actors` cache keyed by portable identity. Each
+resident actor is a frozen spatial policy. The process shares weights across
+episodes and starts a private sampling stream for each sampled episode.
+Neither the app nor the policy receives any answer data.
+
+- Live inference reconstructs the current checked DOM snapshot and encodes
+  schema 1. The legal ranking supplies either the maximum or a seeded draw.
+  The next input comes from the rendered acknowledgment of the previous click.
+- Hybrid MRV supplies the same actor to Phase 7H search. MRV chooses a row,
+  then the model orders its legal candidates. The search may backtrack privately.
+  The final path indexes the actual ranking events and optional per-node timings,
+  avoiding extra forward calls during execution.
+- Both paths enter the Phase 8B executor, which reads again before clicking.
+  A changed session, layout, revision, queen set, note set or status stops the
+  placement. A confirmed legal action can still lead to a policy dead end.
+
+The [matched study](phase8c.md) freezes geometry and assignments outside
+the execution loop. The runner checks each rendered layout before inference
+or planning. A separate reporting command replays saved observations and
+performs paired comparisons without loading training data.

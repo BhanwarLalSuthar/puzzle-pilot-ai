@@ -7,14 +7,19 @@ import math
 import platform
 import statistics
 import sys
+from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
+import torch
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
 from playwright.sync_api import Browser, Error  # noqa: E402
+from scripts.encode_browser_trace import encode, local_encoder  # noqa: E402
+from scripts.smoke_neural_search import peak_mib  # noqa: E402
 
 from puzzle_pilot.automation.browser import (  # noqa: E402
     DEFAULT_URL,
@@ -24,9 +29,11 @@ from puzzle_pilot.automation.browser import (  # noqa: E402
     isolated_page,
     launch,
 )
+from puzzle_pilot.automation.neural import MODES, Actors, NeuralSolver  # noqa: E402
 from puzzle_pilot.automation.result import AgentError, EpisodeResult  # noqa: E402
 from puzzle_pilot.automation.runner import run_episode  # noqa: E402
-from puzzle_pilot.automation.solver import Solver, classical_solver  # noqa: E402
+from puzzle_pilot.automation.solver import Solver  # noqa: E402
+from puzzle_pilot.evaluation.held_out_run import model_fingerprint  # noqa: E402
 
 OUTPUT = ROOT / "experiments" / "phase8b"
 SCHEDULE = tuple((size, seed) for size in range(4, 9) for seed in range(1000, 1020))
@@ -91,7 +98,9 @@ def summarize(results: list[EpisodeResult]) -> dict:
     }
 
 
-def benchmark(browser: Browser, options: BrowserOptions, solver: Solver) -> list[EpisodeResult]:
+def benchmark(
+    browser: Browser, options: BrowserOptions, solver: Solver, output: Path = OUTPUT
+) -> list[EpisodeResult]:
     results = []
     for size, seed in SCHEDULE:
         result = EpisodeResult(size, seed)
@@ -106,7 +115,7 @@ def benchmark(browser: Browser, options: BrowserOptions, solver: Solver) -> list
                     options,
                     solver,
                     result,
-                    OUTPUT,
+                    output,
                     label,
                     screenshots=screenshots,
                     trace=True,
@@ -128,10 +137,11 @@ def save_benchmark(
     options: BrowserOptions,
     startup_ms: float,
     browser_version: str | None,
+    output: Path = OUTPUT,
 ) -> None:
     rows = [r.as_dict() for r in results]
     write_json(
-        OUTPUT / "benchmark.json",
+        output / "benchmark.json",
         {
             "argv": [sys.executable, *sys.argv],
             "system": platform.platform(),
@@ -151,7 +161,7 @@ def save_benchmark(
             "episodes": rows,
         },
     )
-    with (OUTPUT / "per_episode.csv").open("w", newline="", encoding="utf-8") as stream:
+    with (output / "per_episode.csv").open("w", newline="", encoding="utf-8") as stream:
         fields = [key for key in rows[0] if key != "observations"]
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
@@ -163,7 +173,7 @@ def save_benchmark(
                 }
             )
     write_json(
-        OUTPUT / "summary.json",
+        output / "summary.json",
         {
             "browser_startup_ms": startup_ms,
             "overall": summarize(results),
@@ -191,7 +201,30 @@ def main() -> int:
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--keep-open", action="store_true", help="Wait for Enter before closing")
     parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument(
+        "--solver",
+        choices=MODES,
+        default="classical",
+        help=" | ".join(f"{key} = {value}" for key, value in MODES.items()),
+    )
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--sampling-seed", type=int, default=42)
+    parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--video", action="store_true", help="Record demo with Playwright")
     args = parser.parse_args()
+    if args.benchmark and (args.solver != "classical" or args.video):
+        parser.error("For the matched six-mode benchmark run scripts/benchmark_browser.py")
+    output = ROOT / "experiments/phase8c/demos" / args.solver
+    if args.benchmark:
+        output = OUTPUT
+        if (output / "benchmark.json").exists():
+            output = OUTPUT.with_name("phase8b-repeat-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
+    elif (output / "demo.json").exists():
+        output = output / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    label = f"demo-{args.size}x{args.size}"
+    encoder = local_encoder() if args.video else None
+    trace = args.trace or encoder is not None
     if args.benchmark and (args.headed or args.delay_ms or args.keep_open or args.seed is not None):
         parser.error("Benchmark uses a fixed seeded schedule, headless mode and zero delay")
     if args.seed is not None and not 0 <= args.seed < 2**53:
@@ -205,10 +238,14 @@ def main() -> int:
             height=args.height,
             timeout_ms=args.timeout_ms,
             delay_ms=args.delay_ms,
+            video_dir=output / "videos" if args.video and not encoder else None,
         )
-    except ValueError as exc:
+        solver = Actors(args.device).solver(args.solver, args.sampling_seed, args.temperature)
+    except (ValueError, FileNotFoundError) as exc:
         parser.error(str(exc))
-    solver = classical_solver(ROOT / "configs" / "search" / "phase7h2.json")
+    print(f"{MODES[args.solver]} | {args.device}", flush=True)
+    actor = solver.actor if isinstance(solver, NeuralSolver) else None
+    before = model_fingerprint(actor.model) if actor else None
     result = EpisodeResult(args.size, args.seed)
     started = perf_counter()
     browser_version = None
@@ -218,7 +255,7 @@ def main() -> int:
             result.startup_ms = elapsed_ms(started)
             browser_version = browser.version
             if args.benchmark:
-                results = benchmark(browser, options, solver)
+                results = benchmark(browser, options, solver, output)
             else:
                 started_context = perf_counter()
                 with isolated_page(browser, options) as page:
@@ -228,17 +265,20 @@ def main() -> int:
                         options,
                         solver,
                         result,
-                        OUTPUT,
-                        f"demo-{args.size}x{args.size}",
+                        output,
+                        label,
+                        verbose=args.verbose,
                         screenshots=args.screenshot,
-                        trace=args.trace,
-                        keep_success_trace=args.trace,
+                        trace=trace,
+                        keep_success_trace=trace,
                     )
                     print(
                         f"{result.outcome} | {result.confirmed_placements} placements | "
                         f"{result.total_ms:.1f} ms after context startup",
                         flush=True,
                     )
+                    if page.video:
+                        result.artifacts.append(str(page.video.path()))
                     if args.keep_open and not page.is_closed():
                         try:
                             input("Press Enter to close the browser. ")
@@ -255,12 +295,38 @@ def main() -> int:
             results = [
                 EpisodeResult(size, seed, result.outcome, result.detail) for size, seed in SCHEDULE
             ]
-        save_benchmark(results, options, result.startup_ms, browser_version)
+        save_benchmark(results, options, result.startup_ms, browser_version, output)
+        print(output)
         return int(not all(r.completed for r in results))
-    write_json(OUTPUT / "demo.json", result.as_dict())
+    if encoder and (archive := next((p for p in result.artifacts if p.endswith(".zip")), None)):
+        video = output / "videos" / f"{label}.webm"
+        try:
+            encode(Path(archive), video, encoder)
+            result.artifacts.append(str(video))
+        except (ValueError, OSError, RuntimeError) as exc:
+            result.artifact_errors.append(str(exc))
+    if args.video and not any(p.endswith(".webm") and Path(p).is_file() for p in result.artifacts):
+        result.artifact_errors.append("Video unavailable. Check the local FFmpeg installation.")
+    for error in result.artifact_errors:
+        print(error, file=sys.stderr)
+    after = model_fingerprint(actor.model) if actor else None
+    if before != after:
+        raise RuntimeError("Model tensors changed during inference")
+    metrics = dict(
+        device=args.device,
+        tensor_sha256=after,
+        peak_process_mib=peak_mib(),
+        cuda_peak_allocated_mib=torch.cuda.max_memory_allocated() / 2**20
+        if actor and args.device == "cuda"
+        else None,
+        command=[sys.executable, *sys.argv],
+        browser_version=browser_version,
+    )
+    write_json(output / "demo.json", result.as_dict() | metrics)
+    print(f"{result.neural_calls} neural calls | {result.inference_ms:.1f} ms ranking | {output}")
     if result.detail:
         print(result.detail, file=sys.stderr)
-    return int(not result.completed)
+    return int(not result.completed or bool(result.artifact_errors))
 
 
 if __name__ == "__main__":

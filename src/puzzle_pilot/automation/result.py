@@ -56,6 +56,18 @@ class EpisodeResult:
     artifacts: list[str] = field(default_factory=list)
     artifact_errors: list[str] = field(default_factory=list)
 
+    episode_id: str = ""
+    mode: str = "classical"
+    model: str | None = None
+    sampling_seed: int | None = None
+    temperature: float | None = None
+    decisions: list[dict] = field(default_factory=list)
+    planning: dict = field(default_factory=dict)
+    click_ms: list[float] = field(default_factory=list)
+    neural_calls: int = 0
+    encoding_ms: float = 0.0
+    inference_ms: float = 0.0
+
     @property
     def completed(self) -> bool:
         return self.outcome in (Outcome.SOLVED, Outcome.ALREADY_SOLVED)

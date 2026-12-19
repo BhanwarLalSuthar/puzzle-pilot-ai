@@ -8,6 +8,7 @@ from playwright.sync_api import TimeoutError
 from puzzle_pilot.automation import executor
 from puzzle_pilot.automation.browser import BrowserOptions, isolated_page, launch, open_app, tool
 from puzzle_pilot.automation.extractor import observe
+from puzzle_pilot.automation.neural import MODES, Actors
 from puzzle_pilot.automation.result import EpisodeResult, Outcome
 from puzzle_pilot.automation.runner import run_episode
 from puzzle_pilot.automation.solver import classical_solver
@@ -234,3 +235,79 @@ def test_browser_disconnection_is_structured(page, desktop, solver, tmp_path):
         page, desktop, disconnect, EpisodeResult(4), tmp_path, "closed", fresh=False
     )
     assert result.outcome == Outcome.DISCONNECTED and result.attempted_clicks == 0
+
+
+@pytest.fixture(scope="module")
+def actors(desktop):
+    return Actors()
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_all_modes_use_real_guarded_clicks(page, desktop, actors, mode, tmp_path):
+    initial = observe(page)
+    solver = actors.solver(mode)
+    result = run_episode(
+        page, desktop, solver, EpisodeResult(4), tmp_path, mode, fresh=False, detailed=True
+    )
+    after = observe(page)
+    assert result.outcome in (Outcome.SOLVED, Outcome.DEAD_END), result.detail
+    assert after.puzzle_id == initial.puzzle_id
+    assert after.revision == result.confirmed_placements == result.attempted_clicks > 0
+    assert all(d["click_ms"] > 0 and d["verification_ms"] > 0 for d in result.decisions)
+    assert after.status.value == result.decisions[-1]["status"]
+    if mode.endswith("hybrid") or mode == "classical":
+        assert result.completed and after.completion_dialog
+        assert result.planning["status"] == Status.SOLVED
+        if mode != "classical":
+            assert result.planning["evaluations"] >= 4
+            assert all(d["ranking"] for d in result.decisions)
+    else:
+        assert result.neural_calls == after.revision and not result.planning
+
+
+def test_replaced_during_forward_pass(page, desktop, actors, tmp_path):
+    solver = actors.solver("supervised-greedy")
+    original = observe(page)
+    hook = solver.actor.model.register_forward_hook(lambda *_: open_app(page, desktop, 4, 42))
+    try:
+        result = run_episode(
+            page, desktop, solver, EpisodeResult(4), tmp_path, "stale-inference", fresh=False
+        )
+    finally:
+        hook.remove()
+    assert result.outcome == Outcome.STALE_PUZZLE
+    assert result.neural_calls == result.state_mismatches == 1
+    assert result.attempted_clicks == 0
+    assert observe(page).puzzle_id != original.puzzle_id
+
+
+def test_wrong_inventory_stops_before_inference(page, desktop, actors, tmp_path):
+    result = run_episode(
+        page,
+        desktop,
+        actors.solver("rl-greedy"),
+        EpisodeResult(4),
+        tmp_path,
+        "wrong-layout",
+        fresh=False,
+        expected_layout={"fingerprint": "wrong"},
+    )
+    assert result.outcome == Outcome.STATE_MISMATCH
+    assert result.attempted_clicks == result.neural_calls == 0
+
+
+def test_hybrid_preserves_player_queen(page, desktop, actors, solver, tmp_path):
+    first = decode_action(solver(observe(page).to_board()).actions[0], 4)
+    act(page, *first)
+    result = run_episode(
+        page,
+        desktop,
+        actors.solver("rl-hybrid"),
+        EpisodeResult(4),
+        tmp_path,
+        "partial-hybrid",
+        fresh=False,
+    )
+    assert result.completed and result.confirmed_placements == 3
+    assert first in observe(page).queens
+    assert result.decisions[0]["depth"] == 1

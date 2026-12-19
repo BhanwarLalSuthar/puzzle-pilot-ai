@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from time import perf_counter
 from urllib.parse import urlencode, urlsplit
 
@@ -52,6 +53,7 @@ class BrowserOptions:
     timeout_ms: int = 10_000
     delay_ms: int = 0
     mobile: bool = False
+    video_dir: Path | None = None
 
     def __post_init__(self) -> None:
         local_origin(self.url)
@@ -99,6 +101,7 @@ def isolated_page(browser: Browser, options: BrowserOptions) -> Iterator[Page]:
         is_mobile=options.mobile,
         has_touch=options.mobile,
         service_workers="block",
+        record_video_dir=options.video_dir,
     )
     context.set_default_timeout(options.timeout_ms)
     try:

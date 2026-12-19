@@ -27,6 +27,15 @@ class _Node:
         return _Node(board, self.path + (action,), self.key | (1 << action), score)
 
 
+@dataclass(slots=True)
+class NodeTiming:
+    """Optional single-state MRV profiling. Keys are paths from the search root."""
+
+    encoding_ms: float = 0.0
+    inference_ms: float = 0.0
+    selection_ms: float = 0.0
+
+
 class _Stop(Exception):
     """Unwind immediately without marking any pending DFS node as exhausted."""
 
@@ -38,6 +47,7 @@ class _Search:
         self.policy = policy
         self.stats = Stats()
         self.events: list[Event] = []
+        self.timings: dict[Path, NodeTiming] | None = None
         self.current: Path = ()
         self.regions = board.regions
         self.solver = BacktrackingSolver()
@@ -95,7 +105,11 @@ class _Search:
                     result[node.key] = self.cache[node.key]
                     continue
                 self.stats.cache_misses += 1
+            if self.timings is not None:
+                started = perf_counter()
             obs = encode_state(node.board)
+            if self.timings is not None:
+                self.timings[node.path].encoding_ms = (perf_counter() - started) * 1000
             if obs[FeatureChannel.LEGAL_PLACEMENTS].any():
                 pending.append(node.key)
                 features.append(obs)
@@ -105,7 +119,11 @@ class _Search:
             self.charge("evaluations", len(features))
             self.stats.forward_calls += 1
             self.evaluated.update(pending)
+            if self.timings is not None:
+                started = perf_counter()
             result.update(zip(pending, self.policy.rank_batch(features), strict=True))
+            if self.timings is not None:
+                self.timings[nodes[0].path].inference_ms = (perf_counter() - started) * 1000
             self.check_time()
         if self.config.cache:
             self.cache.update(result)
@@ -118,7 +136,12 @@ class _Search:
         row = None
         size = node.board.size
         if strategy in (Strategy.CLASSICAL, Strategy.HYBRID):
+            if self.timings is not None:
+                self.timings[node.path] = NodeTiming()
+                started = perf_counter()
             chosen = self.solver.choose_row(node.board, self.regions)
+            if self.timings is not None:
+                self.timings[node.path].selection_ms = (perf_counter() - started) * 1000
             if chosen is None:
                 return []
             row, columns = chosen
@@ -126,7 +149,11 @@ class _Search:
                 return [row * size + col for col in columns]
 
         ranked = self.rankings([node])[node.key]
+        if self.timings is not None:
+            started = perf_counter()
         actions = [c.action for c in ranked if row is None or c.action // size == row]
+        if self.timings is not None:
+            self.timings[node.path].selection_ms += (perf_counter() - started) * 1000
         k = 1 if strategy == Strategy.GREEDY else self.config.k
         if k is not None and len(actions) > k:
             self.stats.pruned += len(actions) - k
@@ -251,8 +278,18 @@ class _Search:
         )
 
 
-def search(board: PuzzleBoard, config: SearchConfig, policy: Policy | None = None) -> SearchResult:
+def search(
+    board: PuzzleBoard,
+    config: SearchConfig,
+    policy: Policy | None = None,
+    *,
+    timings: dict[Path, NodeTiming] | None = None,
+) -> SearchResult:
     """Extend an independent board copy. Supply one resident policy for neural strategies."""
     if (policy is None) != (config.strategy == Strategy.CLASSICAL):
         raise ValueError("Supply a policy exactly for neural strategies")
-    return _Search(board, config, policy).run()
+    if timings is not None and config.strategy != Strategy.HYBRID:
+        raise ValueError("Per-node profiling requires single-state hybrid MRV")
+    engine = _Search(board, config, policy)
+    engine.timings = timings
+    return engine.run()

@@ -29,7 +29,8 @@
 | 7H.1 | [Neural-guided search](phase7h1.md), frozen actors, classical MRV and bounded v1.0 validation smoke check | Complete, awaiting review |
 | 7H.2 | [Full search benchmark and deployment selection](phase7h2.md), v1.2_search consumed | Complete, awaiting review |
 | 8A | [Regional Queens for local human play](phase8a.md), FastAPI, React and the [DOM contract](browser-contract.md) | Complete, awaiting review |
-| 8B | [Playwright automation on our local puzzle UI](phase8b.md) | Complete, awaiting owner review |
+| 8B | [Playwright automation on our local puzzle UI](phase8b.md) | Complete |
+| 8C | [Live and search-guided trained browser policies](phase8c.md) | Complete, awaiting owner review |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |

@@ -80,8 +80,28 @@ Start both services using the local launcher above. The agent uses installed Chr
 For managed Chromium, run `.\.venv\Scripts\python.exe -m playwright install chromium`, then
 pass `--browser chromium` to the agent or `--browser-channel chromium` to live pytest runs.
 The agent accepts `--width`, `--height`, `--timeout-ms`, `--seed`, and `--trace`.
-Results and images are saved under `experiments/phase8b/`.
-See the protocol and interaction checks in [Phase 8B](docs/phase8b.md).
+The default is classical MRV. `--benchmark` runs the original [Phase 8B](docs/phase8b.md)
+schedule and preserves existing measurements in `experiments/phase8b/` by writing
+repeats to a timestamped sibling directory.
+
+### Use the trained browser policies
+
+Keep the same services running. Neural modes require the local inference-v1 export
+in `artifacts/puzzlepilot_v2_d/` or `artifacts/puzzlepilot_rl_p2/`.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_browser_agent.py --size 7 --seed 83000 --solver supervised-greedy --headed --delay-ms 350 --verbose
+.\.venv\Scripts\python.exe scripts\run_browser_agent.py --size 8 --solver rl-hybrid --headed --delay-ms 350
+.\.venv\Scripts\python.exe -u scripts\benchmark_browser.py
+.\.venv\Scripts\python.exe scripts\finish_browser_benchmark.py
+```
+
+Live modes choose one action from each rendered state and can reach a dead end.
+Hybrid modes search first and play a verified plan. Demos go under
+`experiments/phase8c/demos/`. The matched benchmark needs the saved Phase 8B
+inventory and both exports. Run its first command again to resume, then use the
+second to audit the saved observations and rebuild reports. See [Phase 8C](docs/phase8c.md)
+for all six modes, sampling, video and the matched results.
 
 ## Verify the environment
 
@@ -413,12 +433,17 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 7H.1 | [Neural-guided search and validation smoke check](docs/phase7h1.md) | Complete, awaiting review |
 | 7H.2 | [Search benchmarking, independent verification, and deployment selection](docs/phase7h2.md) | Complete, awaiting review |
 | 8A | [Local Regional Queens application](docs/phase8a.md) | Complete, awaiting review |
-| 8B | Browser automation with Playwright, limited to our local puzzle environment | Planned |
+| 8B | [Local Playwright automation](docs/phase8b.md) | Complete |
+| 8C | [Live neural decisions and neural-guided planning in Chrome](docs/phase8c.md) | Complete, awaiting owner review |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 8C](docs/phase8c.md) connects both frozen actors to the local browser agent.
+The UI remains independent of inference. The matched development run uses 100
+distinct puzzles across 800 isolated browser sessions.
 
 [Phase 8A](docs/phase8a.md) adds human play from 4×4 through 8×8, with engine-validated moves, notes, history, a timer and light and dark themes. The browser has no solver integration.
 

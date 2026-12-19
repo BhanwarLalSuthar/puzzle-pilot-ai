@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 8B (local browser automation) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 8C (trained browser policies) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -57,7 +57,9 @@ Phase 7H.2 freezes the [search deployment choices](docs/phase7h2.md) on v1.0 val
 
 Phase 8A adds [local human play](docs/phase8a.md). Keep Vite and the single-process API on loopback. Generate fresh, unique boards and preserve the canonical exclusions for all consumed tests. Only PuzzleBoard can authorize changes or declare completion. Preserve revision checks and the [observable DOM contract](docs/browser-contract.md). Keep notes in React and answers out of responses and markup. Run the frontend checks in README.md when editing web/.
 
-Phase 8B adds the [Python Playwright agent](docs/phase8b.md). Read only the rendered local game. Preserve the browser session and revision checks, independent reconstruction, full plan replay and single-click recovery. Keep seeded browser benchmarks and interaction fixtures separate. Await owner review before adding neural planning to the browser agent.
+Phase 8B adds the [Python Playwright agent](docs/phase8b.md). Read only the rendered local game. Preserve the browser session and revision checks, independent reconstruction, full plan replay and single-click recovery. Keep seeded browser benchmarks and interaction fixtures separate.
+
+Phase 8C integrates [frozen V2-D and RL-P2 actors](docs/phase8c.md). Keep classical MRV as the default. Live modes rank one observable state per click without lookahead, retries or rescue. Hybrid modes replay the complete plan before execution and use no fallback. Preserve the frozen 100-layout inventory, all 800 attempts and the distinction between policy dead ends and automation failures. Await owner review before starting Phase 8D.
 
 ## Hardware and resource limits
 
@@ -77,7 +79,7 @@ Phase 8B adds the [Python Playwright agent](docs/phase8b.md). Read only the rend
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
 7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
-8. Local Regional Queens application (8A), followed by Playwright automation confined to it (8B).
+8. Local Regional Queens application (8A), Playwright automation confined to it (8B), and trained browser policies (8C).
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.
 11. Benchmarking, deployment, and documentation.
