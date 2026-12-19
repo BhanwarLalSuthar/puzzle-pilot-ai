@@ -12,6 +12,7 @@ dependencies = ["numpy", "torch==2.11.0", "gymnasium==1.4.0", "fastapi==0.168.3"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "httpx==0.29.0"]
+browser = ["playwright==1.66.1"]
 
 [tool.setuptools.package-data]
 "puzzle_pilot.api" = ["excluded.txt"]
@@ -26,6 +27,7 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-ra"
+markers = ["browser: live PuzzlePilot browser integration tests (opt in with --live-browser)"]
 
 [tool.ruff]
 line-length = 100

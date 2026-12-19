@@ -1,7 +1,7 @@
 # PuzzlePilot browser contract
 
-Phase 8A provides a human interface. A future Phase 8B browser agent may
-interact only with this local application. Start it from the
+Phase 8A provides a human interface. The Phase 8B browser agent interacts
+only with this local application. Start it from the
 [Windows instructions](../README.md#play-regional-queens-locally).
 
 ## Reproducible entry
@@ -18,7 +18,7 @@ Use `data-testid` for the following elements. Read attributes as strings.
 
 | Test ID | Element and contract |
 |---|---|
-| `puzzle-board` | Group of N² buttons in row-major order. Wait for existence and `aria-busy="false"`. |
+| `puzzle-board` | Group of N² buttons. Wait for existence and `aria-busy="false"`. Read the opaque `data-puzzle-id` and nonnegative decimal `data-revision`. |
 | `cell-{row}-{col}` | Native button. Read `data-row`, `data-col`, `data-region`, `data-queen` and `data-mark`. |
 | `board-status` | Polite live status. `data-status` comes from the last accepted engine snapshot and is one of `IN_PROGRESS`, `DEAD_END`, `SOLVED`. Text includes contextual feedback. |
 | `size-selector` | Native select. Option values are the strings 4 through 8. Changing the value starts a puzzle. |
@@ -33,6 +33,14 @@ use one-based numbers for human readers. Queen and mark attributes have
 values `true` or `false`. The right and bottom boundary flags indicate a
 different region across an interior edge. Read region IDs directly, even
 when the theme changes.
+
+Puzzle IDs identify sessions, including separate sessions with equivalent
+layouts. Revision starts at zero and advances with each accepted queen
+toggle, undo, redo or reset. Theme, timer and marks have no effect on the
+revision. Read marks separately. A queen hides its cell's note when present.
+The board status element uses the `alert` class for visible rejection or
+dead-end feedback. The client can commit solved status before the native
+completion dialog opens. Wait for the dialog separately after the final click.
 
 ## Interaction and synchronization
 
@@ -52,6 +60,6 @@ when the theme changes.
 5. Reacquire the board and cells after creation. On disconnection wait for
    service recovery. An expired session needs a new puzzle.
 
-Use only the displayed puzzle and controls for future browser interaction.
+Use only the displayed puzzle and controls for browser interaction.
 The markup omits solution metadata, expert moves, target distributions,
 canonical identities and model outputs.

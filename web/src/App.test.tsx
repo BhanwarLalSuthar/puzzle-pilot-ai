@@ -44,6 +44,7 @@ describe('playable surface', () => {
   it('renders one cell per coordinate and joins matching edges only', async () => {
     await open()
     expect(byId('puzzle-board').children).toHaveLength(16)
+    expect(byId('puzzle-board').dataset).toMatchObject({ puzzleId: 'abc', revision: '0' })
     expect(cell(1,0).dataset).toMatchObject({ row:'1',col:'0',region:'1',right:'true',bottom:'false' })
     expect(cell(0,1).dataset.bottom).toBe('false')
     expect(cell(1,2).getAttribute('aria-label')).toContain('Row 2, column 3, region 1')
@@ -55,6 +56,7 @@ describe('playable surface', () => {
     await open()
     reply(placed)
     await click(cell(0,2))
+    expect(byId('puzzle-board').dataset.revision).toBe('1')
     expect(cell(0,2).dataset.queen).toBe('true')
     expect(byId('queen-count').textContent).toBe('1 of 4')
     reply({ ...game, revision: 2, moves: 2 })

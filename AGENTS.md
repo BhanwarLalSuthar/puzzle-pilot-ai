@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 8A (local human play) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 8B (local browser automation) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -55,7 +55,9 @@ Phase 7H.1 adds [neural-guided search](docs/phase7h1.md). Keep occupancy keys, r
 
 Phase 7H.2 freezes the [search deployment choices](docs/phase7h2.md) on v1.0 validation and consumes the canonically isolated v1.2_search benchmark. Use the version-controlled CPU deployment profile, retain separate neural and fallback counts, and preserve all independent results.
 
-Phase 8A adds [local human play](docs/phase8a.md). Keep Vite and the single-process API on loopback. Generate fresh, unique boards and preserve the canonical exclusions for all consumed tests. Only PuzzleBoard can authorize changes or declare completion. Preserve revision checks and the [observable DOM contract](docs/browser-contract.md). Keep notes in React and answers out of responses and markup. Run the frontend checks in README.md when editing web/. Wait for owner review before Phase 8B.
+Phase 8A adds [local human play](docs/phase8a.md). Keep Vite and the single-process API on loopback. Generate fresh, unique boards and preserve the canonical exclusions for all consumed tests. Only PuzzleBoard can authorize changes or declare completion. Preserve revision checks and the [observable DOM contract](docs/browser-contract.md). Keep notes in React and answers out of responses and markup. Run the frontend checks in README.md when editing web/.
+
+Phase 8B adds the [Python Playwright agent](docs/phase8b.md). Read only the rendered local game. Preserve the browser session and revision checks, independent reconstruction, full plan replay and single-click recovery. Keep seeded browser benchmarks and interaction fixtures separate. Await owner review before adding neural planning to the browser agent.
 
 ## Hardware and resource limits
 

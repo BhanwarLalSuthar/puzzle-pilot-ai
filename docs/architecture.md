@@ -812,3 +812,24 @@ and keeps the clock, focus, notes and theme local. A request in progress blocks
 further moves and creation. A stale revision triggers a read before another
 move can be made. See [API and measurements](phase8a.md) and the
 [observable browser interface](browser-contract.md).
+
+## Local browser automation (Phase 8B)
+
+The Python automation package owns browser contexts and uses the local DOM as
+its input boundary. A single read-only snapshot captures the idle board,
+progress, tools and status together. The extractor indexes cells by the
+documented coordinates. An immutable observation reconstructs an independent
+`PuzzleBoard` using engine checks for layout connectivity and placements.
+
+The runner accepts a solver callable over a board copy. The default callable
+uses the Phase 7H.2 classical MRV profile. The runner privately replays the
+entire returned sequence before passing it to the executor. A future neural
+planner can supply the same callable while retaining the observation and
+verification boundary.
+
+The executor scopes each cell click to the observed session, revision, active
+tool and empty target. It waits for a settled revision, checks the rendered
+state against its engine prediction and confirms the visible win dialog. A
+timeout triggers a bounded re-observation. An unconfirmed or divergent update
+ends the episode with an observation and a screenshot when the page is
+available. See [Phase 8B](phase8b.md).

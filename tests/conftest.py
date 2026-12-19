@@ -8,6 +8,11 @@ from puzzle_pilot.data import VerifiedSolution
 from puzzle_pilot.environment import PuzzleBoard
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--live-browser", action="store_true", help="Test the running local app")
+    parser.addoption("--browser-channel", choices=("chrome", "chromium"), default="chrome")
+
+
 @pytest.fixture(scope="session")
 def torch_dataset_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Build a small verified dataset with two sizes for loader and evaluation tests."""

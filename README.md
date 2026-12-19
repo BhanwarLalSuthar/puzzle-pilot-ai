@@ -18,7 +18,7 @@ The `src/puzzle_pilot` package contains the puzzle environment, solver, generato
 
 Phase 7A adds base Gymnasium for the reinforcement learning environment and its API checker.
 
-Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Playwright for local browser automation, OpenCV for vision and the Next.js dashboard remain future work.
+Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. OpenCV for vision and the Next.js dashboard remain future work.
 
 ## Windows installation
 
@@ -65,6 +65,23 @@ npm.cmd --prefix web run typecheck
 npm.cmd --prefix web test
 npm.cmd --prefix web run build
 ```
+
+## Run the local browser agent
+
+Start both services using the local launcher above. The agent uses installed Chrome by default.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install playwright==1.66.1
+.\.venv\Scripts\python.exe scripts\run_browser_agent.py --size 6 --headed --delay-ms 350 --screenshot --keep-open
+.\.venv\Scripts\python.exe scripts\run_browser_agent.py --benchmark
+.\.venv\Scripts\python.exe -m pytest -q tests\test_browser_live.py --live-browser
+```
+
+For managed Chromium, run `.\.venv\Scripts\python.exe -m playwright install chromium`, then
+pass `--browser chromium` to the agent or `--browser-channel chromium` to live pytest runs.
+The agent accepts `--width`, `--height`, `--timeout-ms`, `--seed`, and `--trace`.
+Results and images are saved under `experiments/phase8b/`.
+See the protocol and interaction checks in [Phase 8B](docs/phase8b.md).
 
 ## Verify the environment
 
@@ -404,6 +421,8 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 ## Current progress
 
 [Phase 8A](docs/phase8a.md) adds human play from 4×4 through 8×8, with engine-validated moves, notes, history, a timer and light and dark themes. The browser has no solver integration.
+
+[Phase 8B](docs/phase8b.md) adds a separate classical planning agent that observes the board and plays through the local UI using Playwright.
 
 [Phase 7H.2](docs/phase7h2.md) benchmarked 17 configurations on all 500 v1.0 validation puzzles. Classical MRV and V2-D hybrid each solved 500/500 on the fresh v1.2_search benchmark, at median CPU latencies of 2.24 ms and 8.68 ms. The deployment profile defaults to classical MRV. The optional V2-D top-3 cascade solved 482 independently before classical fallback recovered the other 18. Open `experiments/phase7h2/search_benchmark.html` for the offline report.
 

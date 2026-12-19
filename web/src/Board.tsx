@@ -40,7 +40,8 @@ export function Board({ game, busy, notes, play }: Props) {
   }
 
   return <div className="board" role="group" aria-label="Regional Queens board"
-    data-testid="puzzle-board" aria-busy={busy} style={{ '--size': size } as CSSProperties}>
+    data-testid="puzzle-board" data-puzzle-id={game.id} data-revision={game.revision}
+    aria-busy={busy} style={{ '--size': size } as CSSProperties}>
     {regions.map((line, r) => line.map((region, c) => {
       const index = r * size + c
       const queen = queens[r][c]
