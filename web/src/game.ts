@@ -19,13 +19,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path: string, body?: object): Promise<Game> {
+export async function request<T = Game>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/api/puzzles' + path, {
     ...(body && {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-    signal: AbortSignal.timeout(8000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(8000),
   })
   const result = await response.json()
   if (!response.ok) {

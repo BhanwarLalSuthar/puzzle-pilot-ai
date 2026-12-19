@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 8C (trained browser policies) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 8D (interactive AI Lab) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -59,7 +59,9 @@ Phase 8A adds [local human play](docs/phase8a.md). Keep Vite and the single-proc
 
 Phase 8B adds the [Python Playwright agent](docs/phase8b.md). Read only the rendered local game. Preserve the browser session and revision checks, independent reconstruction, full plan replay and single-click recovery. Keep seeded browser benchmarks and interaction fixtures separate.
 
-Phase 8C integrates [frozen V2-D and RL-P2 actors](docs/phase8c.md). Keep classical MRV as the default. Live modes rank one observable state per click without lookahead, retries or rescue. Hybrid modes replay the complete plan before execution and use no fallback. Preserve the frozen 100-layout inventory, all 800 attempts and the distinction between policy dead ends and automation failures. Await owner review before starting Phase 8D.
+Phase 8C integrates [frozen V2-D and RL-P2 actors](docs/phase8c.md). Keep classical MRV as the default. Live modes rank one observable state per click without lookahead, retries or rescue. Hybrid modes replay the complete plan before execution and use no fallback. Preserve the frozen 100-layout inventory, all 800 attempts and the distinction between policy dead ends and automation failures.
+
+Phase 8D adds the [AI Lab](docs/phase8d.md). Keep human Play and browser automation independent of Lab recordings. Use the shared frozen actors and bounded search on revision-checked copies. Bind distributions to pre-placement states and preserve sampled paths, failures and planning events through replay. Keep the Supervised AI starting selection specific to the Lab. Run the focused Lab browser check after UI or recording changes. Await owner review before any later phase.
 
 ## Hardware and resource limits
 
@@ -79,7 +81,7 @@ Phase 8C integrates [frozen V2-D and RL-P2 actors](docs/phase8c.md). Keep classi
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
 7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
-8. Local Regional Queens application (8A), Playwright automation confined to it (8B), and trained browser policies (8C).
+8. Local Regional Queens application (8A), Playwright automation confined to it (8B), trained browser policies (8C) and interactive AI Lab (8D).
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.
 11. Benchmarking, deployment, and documentation.

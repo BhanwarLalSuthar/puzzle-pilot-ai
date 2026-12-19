@@ -4,6 +4,7 @@ import {
   Redo2, RotateCcw, Sun, Undo2, X, CircleAlert, LoaderCircle, Trophy,
 } from 'lucide-react'
 import { Board, Queen } from './Board'
+import { Lab } from './AILab'
 import { ApiError, request, useClock, type Game } from './game'
 
 function Rules() {
@@ -37,6 +38,12 @@ function initialDark() {
 }
 
 export default function App() {
+  const [lab, setLab] = useState(location.hash === '#lab')
+  useEffect(() => {
+    const navigate = () => setLab(location.hash === '#lab')
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
   const [dark, setDark] = useState(initialDark)
   const [game, setGame] = useState<Game>()
   const [pendingSize, setPendingSize] = useState<number>()
@@ -58,12 +65,13 @@ export default function App() {
   }, [dark])
 
   useEffect(() => {
+    if (lab || game) return
     const params = new URLSearchParams(location.search)
     const n = Number(params.get('size'))
     const seed = params.get('seed')
     void start([4,5,6,7,8].includes(n) ? n : 6,
       seed && /^\d+$/.test(seed) && Number.isSafeInteger(+seed) ? +seed : undefined)
-  }, [])
+  }, [lab, game])
 
   // Serialize requests, including creation. Never retry a toggle on a lost response.
   async function send(path: string, body: object, fresh = false) {
@@ -132,11 +140,15 @@ export default function App() {
   return <>
     <header><div className="wrap">
       <div className="brand"><img src="/pilot.svg" alt="" />PuzzlePilot</div>
-      <button className="help" onClick={() => show('help')}><CircleHelp />How to play</button>
+      <nav aria-label="Main">
+        <a href="#play" aria-current={!lab ? 'page' : undefined}>Play</a>
+        <a href="#lab" aria-current={lab ? 'page' : undefined}>AI Lab</a>
+      </nav>
+      {!lab && <button className="help" aria-label="How to play" onClick={() => show('help')}><CircleHelp /><span>How to play</span></button>}
       <button className="icon theme" aria-label={themeLabel} title={themeLabel}
         onClick={() => setDark(!dark)}>{dark ? <Sun /> : <Moon />}</button>
     </div></header>
-    <main className="wrap">
+    {lab ? <Lab /> : <main className="wrap">
       <div className="heading">
         <h1>Regional Queens<svg aria-hidden="true" viewBox="0 0 42 42">
           <path d="M16 5Q17 20 31 21Q17 22 16 38Q14 22 1 21Q14 20 16 5M33 0Q34 8 41 9Q34 10 33 18Q32 10 25 9Q32 8 33 0" />
@@ -182,8 +194,8 @@ export default function App() {
         </div>
         <aside><h2>Quick rules</h2><Rules /></aside>
       </div>
-    </main>
-    {modal === 'help' && <Modal close={() => show(null)}>
+    </main>}
+    {!lab && modal === 'help' && <Modal close={() => show(null)}>
       <h2 id="dialog-title">How to play</h2>
       <Rules />
       <p>Distant diagonals are allowed. Each outlined area is one region.</p>
@@ -191,7 +203,7 @@ export default function App() {
       <p>Use arrow keys to move, then Enter or Space to play. Reset clears the board, notes and timer.</p>
       <button className="primary" onClick={() => show(null)}>Got it</button>
     </Modal>}
-    {modal === 'win' && game && <Modal close={() => show(null)}>
+    {!lab && modal === 'win' && game && <Modal close={() => show(null)}>
       <div className="win">
         <Trophy />
         <h2 id="dialog-title">Puzzle completed</h2>

@@ -60,6 +60,14 @@ completion dialog opens. Wait for the dialog separately after the final click.
 5. Reacquire the board and cells after creation. On disconnection wait for
    service recovery. An expired session needs a new puzzle.
 
-Use only the displayed puzzle and controls for browser interaction.
-The markup omits solution metadata, expert moves, target distributions,
+Use only the displayed Play puzzle and controls for browser interaction.
+Play markup omits solution metadata, expert moves, target distributions,
 canonical identities and model outputs.
+
+## AI Lab boundary
+
+The bare root and `#play` open human Play. The separate `#lab` view displays
+solver recordings on read-only boards and has no Play test IDs. Its cell
+controls inspect probabilities. They cannot submit placements. The agent
+continues to use the root and the selectors above. Returning to Play in the
+same tab restores the human game while its session is available.

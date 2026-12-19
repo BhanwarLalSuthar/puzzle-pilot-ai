@@ -5,13 +5,13 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
 - `solvers`: expert search, bounded counting, and action replay.
 - `generation`: seeded planting, connected region growth, uniqueness checks, and canonical layout identity.
-- `api` serves local human play over the generator and engine. The separate React client lives in `web/`.
+- `api` serves local human play and read-only solver recordings. The React client lives in `web/`.
 - `data`: observable feature encoding, verified policy targets, sampling, dataset integrity, and PyTorch loading.
 - `models`: PuzzlePilot-Net V1 and legal action masking.
 - `training`: supervised, fine-tuning, curriculum, and reinforcement-learning workflows (future phases).
 - `evaluation`: observable placement baselines, rollout metrics, and dataset quality.
 - `rl` contains fixed-size Gymnasium environments, development puzzle sources, and sparse rewards.
-- `automation`: browser interaction confined to the local puzzle environment (future phase).
+- `automation` confines browser interaction to the local puzzle environment.
 - `utils`: small shared utilities (future phases).
 
 Scripts provide developer entry points and tests verify behavior. Git keeps the placeholders for datasets, checkpoints, experiments, and logs and ignores generated contents.
@@ -854,3 +854,21 @@ The [matched study](phase8c.md) freezes geometry and assignments outside
 the execution loop. The runner checks each rendered layout before inference
 or planning. A separate reporting command replays saved observations and
 performs paired comparisons without loading training data.
+
+## Interactive AI Lab (Phase 8D)
+
+The Lab uses FastAPI directly. Both the browser runner and the Lab import the
+same actor selection, sampling and planning code from `search/actors.py`.
+The browser modules retain their public imports and click telemetry.
+The Lab service has no Playwright dependency. One process-local lock serializes
+CPU recordings and first use of each verified export. Session lookup and
+revision checks happen under the existing short-lived store lock before and
+after processing. Each requested solver receives a separate board copy.
+
+The Lab adapter captures real pre-action rankings and per-node timings.
+Replaying the bounded MRV events on an engine copy associates each attempted
+placement with its parent path. The verified solution indexes that same
+evidence. Failed branches remain available in a separate exploration track.
+No second network pass is needed. React plays the recorded arrays by index
+and leaves the session unchanged. See the [API, limits and interpretation
+guide](phase8d.md).

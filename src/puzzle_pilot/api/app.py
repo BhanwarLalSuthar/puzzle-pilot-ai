@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from .game import Game, generate_board
+from .lab import Recording, catalog, lab
 
 ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 app = FastAPI(title="PuzzlePilot", docs_url=None, redoc_url=None)
@@ -17,6 +18,7 @@ app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", 
 sessions: OrderedDict[str, Game] = OrderedDict()
 lock = Lock()
 generation_slots = BoundedSemaphore(2)
+lab_slots = BoundedSemaphore(3)
 CAPACITY = 128
 PUZZLE = "/api/puzzles/{puzzle_id}"
 
@@ -73,17 +75,47 @@ def create(body: Create) -> dict:
         return game.snapshot(puzzle_id)
 
 
+def lookup(puzzle_id: str, body: Change | Recording | None) -> Game:
+    """Caller holds the session lock while using the returned game."""
+    game = sessions.get(puzzle_id)
+    if game is None:
+        raise HTTPException(404, "Session expired. Start a new puzzle.")
+    sessions.move_to_end(puzzle_id)
+    if body is not None and game.revision != body.revision:
+        raise HTTPException(409, "Board changed. Refresh the position.")
+    return game
+
+
+@app.get("/api/lab")
+def solvers() -> dict:
+    return catalog()
+
+
+@app.post(PUZZLE + "/lab")
+def record(puzzle_id: str, body: Recording) -> dict:
+    with lock:
+        board = lookup(puzzle_id, body).board.copy()
+        if board.size != body.size:
+            raise HTTPException(409, "Puzzle size changed.")
+    if not lab_slots.acquire(blocking=False):
+        raise HTTPException(503, "Lab busy. Try again shortly.")
+    try:
+        traces = lab.record(board, body)
+    except (ValueError, RuntimeError, OSError, KeyError) as exc:
+        raise HTTPException(503, "Solver unavailable. Check the local model exports.") from exc
+    finally:
+        lab_slots.release()
+    with lock:
+        lookup(puzzle_id, body)
+    return dict(id=puzzle_id, revision=body.revision, traces=traces)
+
+
 def access(
     puzzle_id: str, body: Change | None = None, apply: Callable[[Game], None] | None = None
 ) -> dict:
     """Make lookup, compare, mutate and snapshot one atomic operation."""
     with lock:
-        game = sessions.get(puzzle_id)
-        if game is None:
-            raise HTTPException(404, "Session expired. Start a new puzzle.")
-        sessions.move_to_end(puzzle_id)
-        if body is not None and game.revision != body.revision:
-            raise HTTPException(409, "Board changed. Refresh the position.")
+        game = lookup(puzzle_id, body)
         if apply:
             try:
                 apply(game)

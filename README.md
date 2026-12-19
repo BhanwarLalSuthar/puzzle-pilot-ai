@@ -57,6 +57,27 @@ npm.cmd --prefix web run dev
 
 Check [API health](http://127.0.0.1:8000/api/health). The frontend proxies `/api` to this single local process. Keep both ports on loopback. See the [Phase 8A notes](docs/phase8a.md) and [DOM contract](docs/browser-contract.md).
 
+### Explore the AI Lab
+
+Open [AI Lab](http://127.0.0.1:5173/#lab) after starting both local services.
+The initial Supervised AI mode needs the portable export in `artifacts/puzzlepilot_v2_d/`.
+RL modes use `artifacts/puzzlepilot_rl_p2/`. Classical MRV and human Play need no weights.
+Restart an older API process after upgrading so the recording endpoint is available.
+
+Start with **Greedy solve**. Hover, focus or tap a legal cell to see its policy
+probability. Use **Run**, **Pause**, the step buttons or the timeline to inspect
+the recorded moves. Select **Dead end & recovery**, play Supervised AI, then try
+Supervised + Search on the same puzzle. Switch to **Search exploration** to see
+failed branches. **Compare** on **Policy split** shows two different outcomes.
+See the [Lab guide](docs/phase8d.md) for seeds, limits and timing definitions.
+
+For a focused UI check with both exports and installed Chrome, run the following
+while the app is running. Video uses the existing local FFmpeg when available.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/verify_lab.py --video
+```
+
 ### Frontend checks
 
 ```powershell
@@ -434,15 +455,18 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 7H.2 | [Search benchmarking, independent verification, and deployment selection](docs/phase7h2.md) | Complete, awaiting review |
 | 8A | [Local Regional Queens application](docs/phase8a.md) | Complete, awaiting review |
 | 8B | [Local Playwright automation](docs/phase8b.md) | Complete |
-| 8C | [Live neural decisions and neural-guided planning in Chrome](docs/phase8c.md) | Complete, awaiting owner review |
+| 8C | [Live neural decisions and neural-guided planning in Chrome](docs/phase8c.md) | Complete |
+| 8D | [Interactive AI Lab and neural decision visualization](docs/phase8d.md) | Complete, awaiting owner review |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
 
+[Phase 8D](docs/phase8d.md) adds CPU policy recordings, bounded search exploration and synchronized comparison in React. Play remains independent of inference.
+
 [Phase 8C](docs/phase8c.md) connects both frozen actors to the local browser agent.
-The UI remains independent of inference. The matched development run uses 100
+The matched development run uses 100
 distinct puzzles across 800 isolated browser sessions.
 
 [Phase 8A](docs/phase8a.md) adds human play from 4×4 through 8×8, with engine-validated moves, notes, history, a timer and light and dark themes. The browser has no solver integration.
