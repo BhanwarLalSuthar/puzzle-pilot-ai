@@ -91,7 +91,7 @@ class BacktrackingSolver:
                     capture(working, path)
                 return 1
 
-            candidates = self._choose_row(working, regions)
+            candidates = self.choose_row(working, regions)
             if candidates is None:
                 stats.pruned_branches += 1
                 return 0
@@ -117,10 +117,10 @@ class BacktrackingSolver:
 
         return visit(limit)
 
-    def _choose_row(
+    def choose_row(
         self, board: PuzzleBoard, regions: NDArray[np.intp] | None
     ) -> tuple[int, list[int]] | None:
-        """Select the next row and ordered columns, or signal a forward check failure."""
+        """Select candidates on an unsolved board. Pass dense regions for forward checks."""
         legal = board.get_action_mask().reshape(board.size, board.size)
         occupied = board.queens
         rows = np.flatnonzero(~occupied.any(axis=1))

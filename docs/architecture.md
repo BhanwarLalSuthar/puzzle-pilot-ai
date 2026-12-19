@@ -752,3 +752,41 @@ Each benchmark used an isolated model with identical rollout tensor hashes. CUDA
 At 128, synchronization took 76.65 ms, collection 2.339 s, CPU GAE and normalization 4.64 ms, and transfer 9.39 ms. The complete update took 2.945 s and the whole cycle took 5.361 s. Adam state occupied 2,481,812 bytes.
 
 For a future controlled comparison, keep the 32 × 64 collection budget, batch 128, sparse rewards and the measured configuration as the baseline. Predeclare paired validation, multiple seeds and a regression criterion. Compare a smaller actor update budget and a separate critic-head-only warm-up arm against that baseline before scaling up. No warm-up or hyperparameter change was adopted from this run. Phase 7E remains pending.
+
+## Neural-guided search (Phase 7H.1)
+
+The `search` package sits above the engine, the Phase 2A row selector and portable
+inference. `Policy.load` verifies a named export and keeps the model resident.
+`Policy.rank_batch` uses the legal plane of schema 1 with the existing masked
+softmax. An empty action mask needs no network call during search. Beam search
+groups live boards at one depth in a single homogeneous batch. DFS ranks only
+the current state. Both use the same legal ordering and replay contract.
+
+`search(board, config, policy)` creates a private search context with one
+oriented region map. Each child adds a legal placement to an independent copy.
+Prefilled cells are part of the initial occupancy key. DFS stores exhausted
+keys and beam stores the best path per key in the next layer. A separate
+optional cache maps occupancies to rankings. No mutable state crosses calls.
+
+Classical and hybrid search share `BacktrackingSolver.choose_row`, including
+the original row, column and region feasibility checks. Both use the same
+budgeted DFS traversal as the other depth-first methods. Only the hybrid
+reorders MRV candidates with a neural forward pass. A result carries the
+configuration, model name, status, counters, optional events and a verified
+sequence of new action IDs. See [Phase 7H.1](phase7h1.md) for the proof
+conditions, complexity, exact accounting and validation smoke results.
+
+## Search deployment profile (Phase 7H.2)
+
+The [CPU deployment profile](../configs/search/phase7h2.json) uses classical
+MRV through the same budgeted search interface. It needs only the current
+board and engine. Neural modes use the existing verified V2-D export,
+loaded once per process. The optional V2-D top-3 cascade runs classical
+MRV on the original board after restricted or budget exhaustion, with the
+time left in the overall deadline. Results preserve each stage's status
+and which stage produced the verified solution.
+
+The benchmark runner is outside the search package. It keeps the size-stratified
+evaluation, checkpointed measurement records and interactive report out of the
+runtime path. The consumed benchmark is excluded from further selection.
+See the [benchmark protocol and evidence](phase7h2.md).

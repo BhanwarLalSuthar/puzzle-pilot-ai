@@ -138,3 +138,21 @@ Add concise notes here as concepts are introduced. For each topic, capture the p
 - The first update reduced value MSE while explained variance stayed near zero. Predicting a better overall mean can reduce error without learning which boards are promising.
 - Small average categorical KL can coexist with a different greedy move whenever two legal actions were nearly tied. Moving the shared backbone through the critic changed 77 of 2,048 greedy actions even though its actor head received no gradient.
 - Track stochastic training returns separately from paired greedy validation. The highest training solve rate in the five-cycle run came from the policy collecting cycle five, before its update. The final greedy policy lost five validation solves.
+
+## Phase 7H.1
+
+- Action accuracy asks whether the selected cell belongs to a solution on a sampled state. Solve rate asks whether a whole episode finishes. Several moves may be correct early on. A single legal mistake can make completion impossible, and later decisions then occur on states outside the sampled solution prefixes.
+- Greedy commits to the first choice. DFS keeps alternatives. On validation board 837, RL-P2 top-2 DFS returned to the first two placements and tried a different third move. Seven backtracks recovered a solution. A rank cutoff can also hide the only viable move.
+- Beam search shares work across a layer. Adding log probabilities scores a sequence of decisions. Two sequences can reach the same board with different scores. Keeping the better one before pruning leaves room for more distinct boards.
+- MRV chooses the unfilled row with the fewest legal options. Every solution must fill it. The network can order those options without changing completeness. On these 25 boards the hybrids expanded fewer nodes on average than classical MRV, while neural inference added latency.
+- A transposition table remembers which states the search has finished exploring. A policy cache remembers their predictions. Effective deduplication can leave the cache with no repeat queries. A timeout means work remains and gives no proof about solvability.
+
+See the [measured comparison](phase7h1.md#development-smoke-measurements).
+
+## Phase 7H.2
+
+- A matched MRV comparison keeps the chosen row and forward checks fixed. Neural ranking changes which legal candidate is tried first. V2-D hybrid visited 47.6% fewer development nodes and still had 3.6 times the median classical latency once inference was included.
+- A practical deadline can change the observed solve rate of a complete method. Both full DFS arms solved all validation puzzles with deterministic count caps. Their CPU deadline runs stopped early on six and eight puzzles.
+- A verified cascade solve can come from either stage. The independent run observed 482 neural solves and 18 classical recoveries. An observed 500/500 has a Wilson lower bound of 99.24%.
+
+See [the full search study](phase7h2.md).

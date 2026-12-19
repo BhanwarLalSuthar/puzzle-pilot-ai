@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 7G (independent frozen evaluation) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 7H.2 (search benchmarking and deployment selection) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -51,6 +51,10 @@ Phase 7E.3 trains paired random initializations using the [frozen scratch PPO pr
 Phase 7F completed the [pretrained comparison](docs/phase7f.md). Preserve six final budgets, their paired validation outcomes and the fixed selection rule. RL-P2 seed 42 at cycle 60 is the RL candidate in `experiments/phase7f/candidate.json`. V2-D remains the supervised reference. Intermediate best checkpoints are exploratory. The greedy interval includes zero.
 Phase 7G completed the [independent evaluation](docs/phase7g.md). Preserve the consumed v1.1 benchmark and all recorded outcomes. Exclude its puzzles and failures from training, tuning and selection. Keep V2-D as the deployment reference and RL-P2 seed 42 cycle 60 as the frozen RL candidate. Use development boards for future work. Further experiments require owner review.
 
+Phase 7H.1 adds [neural-guided search](docs/phase7h1.md). Keep occupancy keys, rankings and exhausted states private to one search on one oriented layout and policy. Verify completions by engine replay. Only unrestricted, fully exhausted DFS or MRV may prove unsolvability. Preserve the bounded 25-puzzle v1.0 validation smoke results as implementation checks. Keep all consumed benchmarks closed and wait for owner review before further experiments.
+
+Phase 7H.2 freezes the [search deployment choices](docs/phase7h2.md) on v1.0 validation and consumes the canonically isolated v1.2_search benchmark. Use the version-controlled CPU deployment profile, retain separate neural and fallback counts, and preserve all independent results. Wait for owner review before Phase 8.
+
 ## Hardware and resource limits
 
 - Windows with Python 3.14 and Node.js 22.
@@ -68,6 +72,7 @@ Phase 7G completed the [independent evaluation](docs/phase7g.md). Preserve the c
 5. Supervised learning primitives (5A), followed by full training (5B) and evaluation (5C).
 6. Fine-tuning dataset preparation (6A), matched fine-tuning (6B), multi-seed loss and initialization ablations (6C), and independent candidate evaluation (6D).
 7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
+   Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
 8. Playwright browser automation against only our own local puzzle environment.
 9. Computer vision using OpenCV.
 10. FastAPI and Next.js dashboard.

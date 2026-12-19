@@ -26,6 +26,8 @@
 | 7E.3 | [Scratch PPO and fixed curriculum](phase7e3.md) | Complete, awaiting review |
 | 7F | [Full pretrained PPO comparison](phase7f.md) | Complete, awaiting review |
 | 7G | [Independent frozen evaluation](phase7g.md), v1.1 consumed | Complete, awaiting review |
+| 7H.1 | [Neural-guided search](phase7h1.md), frozen actors, classical MRV and bounded v1.0 validation smoke check | Complete, awaiting review |
+| 7H.2 | [Full search benchmark and deployment selection](phase7h2.md), v1.2_search consumed | Complete, awaiting review |
 | 8 | Playwright automation on our local puzzle UI | Planned |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |

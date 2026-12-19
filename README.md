@@ -10,7 +10,7 @@ Learning goals include constraint modeling, search and solver design, supervised
 
 ## Architecture
 
-The `src/puzzle_pilot` package contains the puzzle environment, solver, generator, and NumPy data preparation. It also has planned areas for models, training, evaluation, automation, and shared utilities. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions. Later phases may add a local browser interface and a FastAPI/Next.js dashboard.
+The `src/puzzle_pilot` package contains the puzzle environment, solver, generator, NumPy data preparation, models, training, evaluation, reinforcement learning and neural-guided search. Scripts support repeatable developer workflows. Tests protect behavior. Documentation records architecture and learning decisions. Later phases may add a local browser interface and a FastAPI/Next.js dashboard.
 
 ## Technology stack
 
@@ -322,6 +322,19 @@ Open `experiments/phase7d/ppo_diagnostics.html` locally. The same ignored direct
 
 See [the PPO derivation, measurement conventions and results](docs/architecture.md#bounded-ppo-diagnostics-phase-7d).
 
+## Search with a frozen policy
+
+Run the built-in 4×4 example, or pass a local JSON region matrix or an object with `regions` and `placed` action IDs. Neural runs need the matching local export under `artifacts/puzzlepilot_v2_d` or `artifacts/puzzlepilot_rl_p2`. CPU is the default. Use `--device cuda` for CUDA.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/demo_neural_search.py
+.\.venv\Scripts\python.exe scripts/demo_neural_search.py --model RL-P2 --strategy top_k --k 2 --trace
+.\.venv\Scripts\python.exe scripts/demo_neural_search.py --strategy classical
+.\.venv\Scripts\python.exe scripts/smoke_neural_search.py
+```
+
+The smoke command needs both exports and v1.0 validation. It writes the protocol, per-puzzle results and CSV summary under `experiments/phase7h1/`. Repeats use a new subdirectory. See [search guarantees, counters and results](docs/phase7h1.md).
+
 ## Roadmap
 
 | Phase | Scope | Status |
@@ -350,12 +363,18 @@ See [the PPO derivation, measurement conventions and results](docs/architecture.
 | 7E.3 | [Scratch PPO and fixed curriculum](docs/phase7e3.md) | Complete, awaiting review |
 | 7F | [Full pretrained PPO comparison](docs/phase7f.md) | Complete, awaiting review |
 | 7G | [Independent frozen evaluation](docs/phase7g.md) | Complete, awaiting review |
+| 7H.1 | [Neural-guided search and validation smoke check](docs/phase7h1.md) | Complete, awaiting review |
+| 7H.2 | [Search benchmarking, independent verification, and deployment selection](docs/phase7h2.md) | Complete, awaiting review |
 | 8 | Browser automation with Playwright, limited to our local puzzle environment | Planned |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 7H.2](docs/phase7h2.md) benchmarked 17 configurations on all 500 v1.0 validation puzzles. Classical MRV and V2-D hybrid each solved 500/500 on the fresh v1.2_search benchmark, at median CPU latencies of 2.24 ms and 8.68 ms. The deployment profile defaults to classical MRV. The optional V2-D top-3 cascade solved 482 independently before classical fallback recovered the other 18. Open `experiments/phase7h2/search_benchmark.html` for the offline report.
+
+[Phase 7H.1](docs/phase7h1.md) checked 13 configurations on the same 25 development boards. Each actor solved 18 greedily, 24 with top-2 DFS and 25 with top-3 DFS. Both complete neural methods and classical MRV also solved all 25 under the smoke limits. This small check leaves the Phase 7G deployment decision unchanged.
 
 [Phase 7E.2](docs/phase7e2.md) reused three verified PPO-B controls and completed nine bounded runs. PPO-F combined a 0.1 reference KL penalty with critic feature detachment. It alone cleared both screens at 84% greedy on 6x6 and 70.8% overall, with 65.78% stochastic solves. Its greedy advantage over B remains uncertain. V2-D remains the supervised reference pending review. The local report is `experiments/phase7e2/ppo_preservation_report.html`. Both previous independent tests remain closed and the RL benchmark was reserved at this stage.
 

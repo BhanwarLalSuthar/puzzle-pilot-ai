@@ -1,0 +1,39 @@
+{
+  "format": "puzzle-pilot-search-v1",
+  "selection_sha256": "cc8d569f7c31d2054f5558ddd64e52babfdc302f7e035b297588421fb6404450",
+  "device": "cpu",
+  "torch_threads": 2,
+  "precision": "float32",
+  "limits": {
+    "expanded": 10000,
+    "generated": 50000,
+    "evaluations": 10000,
+    "backtracks": null,
+    "seconds": 2.0,
+    "table_capacity": 10000
+  },
+  "default_solver": {"strategy": "classical", "cache": false},
+  "model_only": {"model": "V2-D", "strategy": "greedy", "cache": true},
+  "complete_neural": {"model": "V2-D", "strategy": "hybrid", "cache": true},
+  "neural_first": {
+    "model": "V2-D",
+    "strategy": "top_k",
+    "k": 3,
+    "cache": true,
+    "seconds": 0.5,
+    "fallback": {
+      "optional": true,
+      "strategy": "classical",
+      "trigger": ["BUDGET_EXHAUSTED", "RESTRICTED_SEARCH_EXHAUSTED"],
+      "total_seconds": 2.0,
+      "use_remaining_time": true,
+      "count_limits_per_stage": true
+    }
+  },
+  "models": {
+    "V2-D": {
+      "directory": "artifacts/puzzlepilot_v2_d",
+      "checksums_sha256": "768c0ce85fccf76c3f4dd5052e00bd6518771bce7b3ed231dc9daaa0c23673c0"
+    }
+  }
+}
