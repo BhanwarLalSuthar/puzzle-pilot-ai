@@ -18,7 +18,7 @@ The `src/puzzle_pilot` package contains the puzzle environment, solver, generato
 
 Phase 7A adds base Gymnasium for the reinforcement learning environment and its API checker.
 
-Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. Phases 9A and 9B use optional CPU OpenCV for screenshot geometry and state recognition. The Next.js dashboard remains future work.
+Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. Phase 9 uses optional CPU OpenCV for screenshot geometry, state recognition, and screenshot-to-solution. The Next.js dashboard remains future work.
 
 ## Windows installation
 
@@ -153,6 +153,23 @@ The command prints a JSON summary and saves evidence and an overlay in
 converted to a fresh `PuzzleBoard`. Marks remain separate. The command works
 offline and takes no game actions. See [Phase 9B](docs/phase9b.md) for the
 frozen study, gallery and failure modes.
+
+## Solve a saved Play screenshot
+
+Install the same vision extra and submit one complete PNG or JPEG. Classical
+MRV is the default. Neural modes use the verified local inference exports.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/solve_screenshot.py --image "C:\Screenshots\Puzzle 6.png"
+.\.venv\Scripts\python.exe scripts/solve_screenshot.py --image "C:\Screenshots\Puzzle 6.png" --solver supervised-hybrid --output "solution.png" --json "result.json"
+.\.venv\Scripts\python.exe scripts/solve_screenshot.py --image "C:\Screenshots\Puzzle 6.png" --output "recognition.png" --debug recognition
+```
+
+The CLI exits with 0 for a verified solution, 2 for invalid input or output
+errors, 3 for recognition rejection, and 4 for solver or verification failure.
+The Python entry point is `puzzle_pilot.vision.solution.solve_image`. The
+[local API](docs/vision-api.md) supports binary uploads and optional overlays.
+See the [Phase 9C integration results](docs/phase9c.md).
 
 ## Verify the environment
 
@@ -490,10 +507,15 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 8E | [Reliability, integration verification and product hardening](docs/phase8e.md) | Complete, awaiting owner review |
 | 9A | [Screenshot dataset and board geometry](docs/phase9a.md) | Complete, awaiting owner review |
 | 9B | [Pixel-only visual state recognition](docs/phase9b.md) | Complete, awaiting owner review |
+| 9C | [Screenshot-to-solution and local vision API](docs/phase9c.md) | Complete, awaiting owner review |
+| 10A | Chrome extension for local screenshot integration | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 9C](docs/phase9c.md) reconstructed 100/100 fresh local screenshots
+and verified 556/600 solutions across six solver modes.
 
 [Phase 9B](docs/phase9b.md) reconstructed all 300 supported screenshots
 from 50 fresh Play layouts and rejected all 24 negatives in the frozen

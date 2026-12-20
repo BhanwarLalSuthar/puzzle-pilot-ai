@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .game import Game, generate_board
 from .lab import ModelUnavailable, Recording, catalog, lab
+from .vision import router as vision_router
 
 WEB_PORT = int(environ.get("PUZZLEPILOT_WEB_PORT", "5173"))
 ORIGINS = [f"http://localhost:{WEB_PORT}", f"http://127.0.0.1:{WEB_PORT}"]
@@ -26,6 +27,7 @@ sessions: OrderedDict[str, Game] = OrderedDict()
 lock = Lock()
 generation_slots = BoundedSemaphore(2)
 lab_slots = BoundedSemaphore(3)
+app.include_router(vision_router(lab_slots))
 CAPACITY = 128
 SESSION_IDLE_SECONDS = 3600
 PUZZLE = "/api/puzzles/{puzzle_id}"

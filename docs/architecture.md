@@ -912,3 +912,25 @@ engine board and leaves notes in the observation. Rejections retain available
 evidence for inspection. The scripts own all file I/O, collection and scoring.
 The [Phase 9B study](phase9b.md) separately measures downstream recognition
 using DOM rectangles after recording the primary pixel-only predictions.
+
+## Screenshot-to-solution pipeline (Phase 9C)
+
+`vision.solution.solve_image` accepts encoded PNG or JPEG bytes and typed
+solver options. It checks compressed size and header dimensions before OpenCV
+and passes only decoded pixels to the frozen Phase 9B recognizer. The pipeline
+creates an engine position from accepted recognition and separates queen
+occupancy from notes. It takes terminal states directly from the engine and
+routes nonterminal states through the resident Phase 8C actor selection or
+the existing Phase 7H.2 MRV profile.
+
+Neural live modes share the same one-action stepping code as the Lab. Hybrid
+modes use search node timers without retaining the event trace. The solve
+service replays the proposed sequence independently and returns geometry-backed
+placements only after a verified completion. The annotation module works on a
+copy of the source raster.
+
+The CLI, Python library and local upload route use the same service. FastAPI
+limits upload bytes in the stream, admits a single vision request against
+existing Lab capacity, and processes the image in a worker thread outside the
+Play session lock. See the [API contract](vision-api.md) and the
+[integration evidence](phase9c.md).

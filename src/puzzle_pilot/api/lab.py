@@ -9,9 +9,16 @@ from time import perf_counter
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from puzzle_pilot.environment import GameStatus, PuzzleBoard
+from puzzle_pilot.environment import PuzzleBoard
 from puzzle_pilot.search import Ranking, SearchResult, search
-from puzzle_pilot.search.actors import MODES, PROFILE, Actors, NeuralSolver, classical_config
+from puzzle_pilot.search.actors import (
+    MODES,
+    PROFILE,
+    Actors,
+    NeuralSolver,
+    classical_config,
+    live_steps,
+)
 from puzzle_pilot.search.engine import NodeTiming
 from puzzle_pilot.search.policy import EXPORTS
 
@@ -97,13 +104,13 @@ def decision(
 
 def live(board: PuzzleBoard, solver: NeuralSolver, single: bool) -> dict:
     """Roll forward one decision at a time, without retries or search."""
-    stream = np.random.default_rng(solver.seed) if solver.seed is not None else None
     frames = []
     path = ()
-    while board.status == GameStatus.IN_PROGRESS:
-        action, ranking, timing = solver.decide(board, stream)
+
+    def record(action: int, ranking: Ranking, timing: NodeTiming) -> None:
         frames.append(decision(board, path, action, ranking, timing, planning=False))
-        board.place_queen(*divmod(action, board.size))
+
+    for action, _, _ in live_steps(board, solver, record):
         path += (action,)
         if single:
             break

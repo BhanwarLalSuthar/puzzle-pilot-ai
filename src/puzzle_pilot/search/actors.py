@@ -2,7 +2,7 @@
 
 import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -12,7 +12,7 @@ import numpy as np
 import torch
 
 from puzzle_pilot.data.encoding import encode_state
-from puzzle_pilot.environment import PuzzleBoard
+from puzzle_pilot.environment import GameStatus, PuzzleBoard
 from puzzle_pilot.search import (
     Limits,
     Policy,
@@ -135,3 +135,18 @@ class NeuralSolver:
         action = ranking[index].action
         timing.selection_ms = (perf_counter() - started) * 1000
         return action, ranking, timing
+
+
+def live_steps(
+    board: PuzzleBoard,
+    solver: NeuralSolver,
+    before_placement: Callable[[int, Ranking, NodeTiming], None] | None = None,
+) -> Iterator[tuple[int, Ranking, NodeTiming]]:
+    """Advance a private board using one policy decision per placement."""
+    stream = np.random.default_rng(solver.seed) if solver.seed is not None else None
+    while board.status == GameStatus.IN_PROGRESS:
+        action, ranking, timing = solver.decide(board, stream)
+        if before_placement is not None:
+            before_placement(action, ranking, timing)
+        board.place_queen(*divmod(action, board.size))
+        yield action, ranking, timing

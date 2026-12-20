@@ -35,6 +35,8 @@
 | 8E | [Reliability, integration verification and product hardening](phase8e.md) | Complete, awaiting owner review |
 | 9A | [Screenshot dataset, single-board localization and grid geometry](phase9a.md) | Complete, awaiting owner review |
 | 9B | [Pixel-only region and symbol recognition, engine validation and frozen evaluation](phase9b.md) | Complete, awaiting owner review |
+| 9C | [Screenshot-to-solution pipeline, CLI, and local API](phase9c.md) | Complete, awaiting owner review |
+| 10A | Chrome extension using the local vision API | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |
 
