@@ -7,8 +7,10 @@ import type { Mode, Placement, Trace } from './playback'
 // Small transport fixtures. Real actor parity and search replay run through FastAPI.
 const fetchMock = vi.fn()
 const game = {
-  id: 'session', revision: 0, size: 4, regions: [[0,0,0,0],[1,0,0,0],[1,1,2,2],[1,3,3,3]],
-  queens: Array.from({ length: 4 }, () => Array(4).fill(false)),
+  id: 'session', revision: 0, size: 6, status: 'IN_PROGRESS',
+  moves: 0, undos: 0, can_undo: false, can_redo: false,
+  regions: Array.from({ length: 6 }, (_, i) => Array(6).fill(i)),
+  queens: Array.from({ length: 6 }, () => Array(6).fill(false)),
 }
 function trace(mode: Mode = 'supervised-greedy', actions = [2,4,11,13]): Trace {
   const frames: Placement[] = actions.map((action, i) => ({
@@ -151,4 +153,50 @@ it('renders a terminal empty mask without candidate or placement controls', asyn
   expect(button('Replay').hasAttribute('disabled')).toBe(true)
   expect(screen.queryByText('Top candidates')).toBeNull()
   expect(document.querySelectorAll('.position button')).toHaveLength(0)
+})
+
+it('keeps a focused solver control usable during loading and discards superseded recordings', async () => {
+  await open()
+  let finish!: (value: object) => void
+  fetchMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  const solver = screen.getByLabelText('Solver')
+  solver.focus()
+  select('Solver', 'rl-sampled')
+  expect(screen.getByText('Loading recording…')).toBeTruthy()
+  expect(screen.queryByText('Skip to playback')).toBeNull()
+  const stale = fetchMock.mock.calls[2][1].signal
+  reply(trace('rl-greedy'))
+  await act(async () => select('Solver', 'rl-greedy'))
+  await act(async () => finish(response({ ...game, traces: [trace('rl-sampled')] })))
+  expect(stale.aborted).toBe(true)
+  expect(document.activeElement).toBe(solver)
+  expect(button('Run')).toBeTruthy()
+  expect(screen.getByText(/RL-P2 picks/)).toBeTruthy()
+})
+
+it('rejects a structurally malformed recording and recovers through retry', async () => {
+  fetchMock.mockResolvedValueOnce(response(game))
+  const broken = { ...trace(), frames: [{ kind: 'place' }] }
+  fetchMock.mockResolvedValueOnce(response({ ...game, traces: [broken] }))
+  await act(async () => { render(<App />) })
+  expect(screen.getByRole('alert').textContent).toContain('recording is invalid')
+  reply(trace())
+  await act(async () => click('Retry'))
+  expect(button('Run')).toBeTruthy()
+})
+
+it('preserves the partial branch when search exploration reaches its budget', async () => {
+  const limit: Trace = {
+    ...trace('supervised-hybrid', []), status: 'BUDGET_EXHAUSTED',
+    exploration: [{ ...trace().frames[0], expanded: 1 }],
+    search: { expanded: 1, generated: 1, backtracks: 0, pruned: 0, planning_ms: 1, budget: 'expanded' },
+  }
+  await open()
+  reply(limit)
+  await act(async () => select('Solver', 'supervised-hybrid'))
+  expect(range().disabled).toBe(true)
+  click('Search exploration')
+  click('Next step')
+  expect(document.querySelectorAll('.position .queen')).toHaveLength(1)
+  expect(screen.getByText(/before verifying a solution/)).toBeTruthy()
 })

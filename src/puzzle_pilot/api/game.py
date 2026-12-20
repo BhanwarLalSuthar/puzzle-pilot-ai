@@ -57,6 +57,7 @@ class Game:
     undos: int = 0
     past: deque[PuzzleBoard] = field(default_factory=history)
     future: deque[PuzzleBoard] = field(default_factory=history)
+    last_seen: float = 0
 
     def toggle(self, row: int, col: int) -> None:
         if not (0 <= row < self.board.size and 0 <= col < self.board.size):

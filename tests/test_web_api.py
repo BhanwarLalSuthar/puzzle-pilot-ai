@@ -176,3 +176,52 @@ def test_eviction_and_exhaustion(monkeypatch):
     monkeypatch.setattr(api, "generate_board", fail)
     response = request(ROOT, {"size": 5})
     assert response.status_code == 503 and "private" not in response.text
+
+
+def test_idle_sessions_expire_by_last_access(monkeypatch):
+    now = 10000.0
+    monkeypatch.setattr(api, "monotonic", lambda: now)
+    monkeypatch.setattr(api, "sessions", api.OrderedDict())
+    idle, active = create(), create()
+    now += api.SESSION_IDLE_SECONDS - 1
+    assert request(f"{ROOT}/{active['id']}").status_code == 200
+    now += 1
+    create()
+    assert idle["id"] not in api.sessions
+    assert request(f"{ROOT}/{idle['id']}").status_code == 404
+    assert request(f"{ROOT}/{active['id']}").status_code == 200
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "1e999"])
+def test_nonfinite_rejection_is_json(value):
+    async def send():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=api.app), base_url="http://localhost"
+        ) as client:
+            game = await client.post(ROOT, json={"size": 4, "seed": 42})
+            lab_url = f"{ROOT}/{game.json()['id']}/lab"
+            for path, body in (
+                (ROOT, f'{{"size":4,"seed":{value}}}'),
+                (
+                    lab_url,
+                    f'{{"size":4,"revision":0,"solvers":["rl-sampled"],"temperature":{value}}}',
+                ),
+            ):
+                response = await client.post(
+                    path, content=body, headers={"Content-Type": "application/json"}
+                )
+                assert response.status_code == 422
+                assert response.json()["detail"]
+
+    asyncio.run(send())
+
+
+def test_unexpected_failure_has_a_safe_json_response(monkeypatch):
+    def fail(*args):
+        raise TypeError("private filesystem details")
+
+    monkeypatch.setattr(api, "generate_board", fail)
+    result = request(ROOT, {"size": 4})
+    assert result.status_code == 500
+    assert result.json() == {"detail": "Unexpected local API error."}
+    assert result.headers["cache-control"] == "no-store"

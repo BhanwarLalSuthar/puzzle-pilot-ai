@@ -2,17 +2,24 @@
 
 from collections import OrderedDict
 from collections.abc import Callable
+from logging import getLogger
+from os import environ
 from secrets import token_urlsafe
 from threading import BoundedSemaphore, Lock
+from time import monotonic
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .game import Game, generate_board
-from .lab import Recording, catalog, lab
+from .lab import ModelUnavailable, Recording, catalog, lab
 
-ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+WEB_PORT = int(environ.get("PUZZLEPILOT_WEB_PORT", "5173"))
+ORIGINS = [f"http://localhost:{WEB_PORT}", f"http://127.0.0.1:{WEB_PORT}"]
+logger = getLogger(__name__)
 app = FastAPI(title="PuzzlePilot", docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"])
 sessions: OrderedDict[str, Game] = OrderedDict()
@@ -20,6 +27,7 @@ lock = Lock()
 generation_slots = BoundedSemaphore(2)
 lab_slots = BoundedSemaphore(3)
 CAPACITY = 128
+SESSION_IDLE_SECONDS = 3600
 PUZZLE = "/api/puzzles/{puzzle_id}"
 
 
@@ -27,10 +35,22 @@ PUZZLE = "/api/puzzles/{puzzle_id}"
 async def local_only(request: Request, call_next: Callable) -> Response:
     origin = request.headers.get("origin")
     if origin is not None and origin not in ORIGINS:
-        return Response(status_code=403)
-    response = await call_next(request)
+        return JSONResponse({"detail": "Only the local app origin is allowed."}, status_code=403)
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("Unhandled local API error")
+        response = JSONResponse({"detail": "Unexpected local API error."}, status_code=500)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, exc: RequestValidationError) -> Response:
+    # Echo field locations rather than rejected values, which can include non-finite
+    # numbers that cannot be serialized as JSON.
+    fields = ", ".join(dict.fromkeys(".".join(map(str, error["loc"])) for error in exc.errors()))
+    return JSONResponse({"detail": f"Invalid request fields ({fields})."}, status_code=422)
 
 
 class Payload(BaseModel):
@@ -63,26 +83,38 @@ def create(body: Create) -> dict:
     try:
         board = generate_board(body.size, body.seed)
     except RuntimeError as exc:
+        logger.warning("Puzzle generation failed for size %s", body.size)
         raise HTTPException(503, "Could not prepare a puzzle. Try a new puzzle.") from exc
     finally:
         generation_slots.release()
     with lock:
+        now = monotonic()
+        expire_sessions(now)
         puzzle_id = token_urlsafe(24)
-        game = Game(board)
+        game = Game(board, last_seen=now)
         sessions[puzzle_id] = game
         if len(sessions) > CAPACITY:
             sessions.popitem(last=False)
         return game.snapshot(puzzle_id)
 
 
+def expire_sessions(now: float) -> None:
+    """Discard idle sessions in access order while the caller holds the lock."""
+    while sessions and next(iter(sessions.values())).last_seen <= now - SESSION_IDLE_SECONDS:
+        sessions.popitem(last=False)
+
+
 def lookup(puzzle_id: str, body: Change | Recording | None) -> Game:
     """Caller holds the session lock while using the returned game."""
+    now = monotonic()
+    expire_sessions(now)
     game = sessions.get(puzzle_id)
     if game is None:
         raise HTTPException(404, "Session expired. Start a new puzzle.")
-    sessions.move_to_end(puzzle_id)
     if body is not None and game.revision != body.revision:
         raise HTTPException(409, "Board changed. Refresh the position.")
+    game.last_seen = now
+    sessions.move_to_end(puzzle_id)
     return game
 
 
@@ -101,8 +133,12 @@ def record(puzzle_id: str, body: Recording) -> dict:
         raise HTTPException(503, "Lab busy. Try again shortly.")
     try:
         traces = lab.record(board, body)
+    except ModelUnavailable as exc:
+        logger.warning("%s (%s)", exc, type(exc.__cause__).__name__)
+        raise HTTPException(503, str(exc)) from exc
     except (ValueError, RuntimeError, OSError, KeyError) as exc:
-        raise HTTPException(503, "Solver unavailable. Check the local model exports.") from exc
+        logger.exception("Lab recording failed for %s", body.solvers)
+        raise HTTPException(503, "Could not prepare the recording. Try again.") from exc
     finally:
         lab_slots.release()
     with lock:

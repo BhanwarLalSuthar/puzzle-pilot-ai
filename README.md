@@ -27,7 +27,6 @@ Use PowerShell from the repository root. The commands address `.venv` directly, 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install numpy pytest ruff
 .\.venv\Scripts\python.exe -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
@@ -38,15 +37,16 @@ The pinned direct dependencies include NumPy 2.5.5, PyTorch 2.11.0, Gymnasium 1.
 
 ## Play Regional Queens locally
 
-Use Python 3.14 with the existing virtual environment and Node.js 22.19.0. From the repository root, install the application dependencies once, then run the launcher.
+From a fresh clone, complete the Windows installation above and install Node.js 22.19.0. From the repository root, install the frontend from its lockfile and run the launcher.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 npm.cmd --prefix web ci
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_local_app.ps1
 ```
 
 Open [PuzzlePilot](http://127.0.0.1:5173/) or a [repeatable 6×6 puzzle](http://127.0.0.1:5173/?size=6&seed=8). Click a square or use the arrow keys and Enter or Space. Change size to start a new puzzle. Press Ctrl+C in the launcher to stop both services. Refreshing the page starts a fresh session. No local datasets, model files or GPU are needed for play.
+
+If a port is occupied, start an independent instance with `-WebPort 5175 -ApiPort 8002`. The launcher prints the active URLs and its local log directory once the frontend can reach API health. Use the printed frontend URL for browser checks, for example `--browser-url http://127.0.0.1:5175` with pytest.
 
 For separate terminals, run one command in each from the repository root.
 
@@ -60,9 +60,7 @@ Check [API health](http://127.0.0.1:8000/api/health). The frontend proxies `/api
 ### Explore the AI Lab
 
 Open [AI Lab](http://127.0.0.1:5173/#lab) after starting both local services.
-The initial Supervised AI mode needs the portable export in `artifacts/puzzlepilot_v2_d/`.
-RL modes use `artifacts/puzzlepilot_rl_p2/`. Classical MRV and human Play need no weights.
-Restart an older API process after upgrading so the recording endpoint is available.
+Classical MRV and human Play work from a fresh clone. For the neural modes, obtain the frozen exports from the project owner and copy the complete `puzzlepilot_v2_d` and `puzzlepilot_rl_p2` directories into `artifacts/`. Each contains `checksums.json`, `feature_schema.json`, `model.pt`, `model_card.md`, and `model_config.json`. The Git clone contains neither export. Supervised modes use V2-D and reinforcement modes use RL-P2. The API verifies the selected export at first use. [Phase 8E setup and verification](docs/phase8e.md)
 
 Start with **Greedy solve**. Hover, focus or tap a legal cell to see its policy
 probability. Use **Run**, **Pause**, the step buttons or the timeline to inspect
@@ -457,6 +455,7 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 8B | [Local Playwright automation](docs/phase8b.md) | Complete |
 | 8C | [Live neural decisions and neural-guided planning in Chrome](docs/phase8c.md) | Complete |
 | 8D | [Interactive AI Lab and neural decision visualization](docs/phase8d.md) | Complete, awaiting owner review |
+| 8E | [Reliability, integration verification and product hardening](docs/phase8e.md) | Complete, awaiting owner review |
 | 9 | Computer vision with OpenCV | Planned |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |

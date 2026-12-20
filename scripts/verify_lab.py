@@ -140,7 +140,7 @@ def mobile(page: Page, output: Path, name: str) -> None:
     page.get_by_role("button", name="Compare").tap()
     step.tap()
     page.get_by_role("button", name="Reinforcement AI", exact=True).tap()
-    expect(page.get_by_label("Solver 2")).to_be_visible()
+    expect(page.locator(".lane-title:visible strong")).to_have_text("Reinforcement AI")
     capture(page, output, name + "-comparison", full=True)
     page.get_by_role("link", name="Play").tap()
     page.get_by_test_id("cell-0-0").tap()
@@ -175,10 +175,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--video", action="store_true")
+    parser.add_argument("--output", type=Path, default=ROOT / "experiments/phase8d")
     args = parser.parse_args()
     options = BrowserOptions(url=args.url)
     url = local_origin(options.url) + "/#lab"
-    output = ROOT / "experiments/phase8d"
+    output = args.output
     if (output / "screenshots/desktop-ai-lab.png").exists() or (output / "demo.zip").exists():
         output /= datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     print(output, flush=True)

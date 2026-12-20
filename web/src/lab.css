@@ -29,7 +29,10 @@ header:has(+ .lab) .wrap { height: 66px }
 .picker svg { position: absolute; width: 17px; top: calc(50% - 10px); right: 12px }
 .lab select { width: 100%; padding-right: 36px; text-overflow: ellipsis }
 .lab .puzzles { width: 266px }
+.lab-solvers { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px }
+.lab-solvers .picker { flex: 0 1 220px }
 .waiting { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 40vh }
+.waiting [role=status] { display: flex; align-items: center; gap: 8px }
 .studio { display: grid; grid-template-columns: minmax(0, var(--side)) minmax(360px, 1fr); gap: var(--gap); align-items: start }
 .stage, .lane { min-width: 0 }
 .board-meta { margin-bottom: 10px }
@@ -60,6 +63,7 @@ header:has(+ .lab) .wrap { height: 66px }
 }
 [data-selected=true] .rank { background: #42269b; color: white; width: 52% }
 .playback { margin: 15px 0 0 }
+.playback .playback-note { margin: 0; font-size: .8rem }
 .timeline { color: var(--muted); font-size: .86rem; font-weight: 600; gap: 15px }
 .timeline input { min-width: 0; flex: 1; margin: 0; height: 30px; cursor: pointer; accent-color: var(--accent); appearance: none; background: transparent }
 .timeline input::-webkit-slider-runnable-track { border-radius: 5px; height: 6px; background: linear-gradient(to right, var(--accent) var(--played), var(--line) var(--played)) }
@@ -81,7 +85,6 @@ header:has(+ .lab) .wrap { height: 66px }
 .state::before { content: ''; width: 8px; height: 8px; background: var(--accent); border-radius: 50% }
 .state:is([data-state=Ready],[data-state=Solved])::before { background: #2ba37c }
 .state[data-state="Dead end"]::before { background: var(--alert) }
-.inspector select { font-size: 1.02rem; height: 48px }
 .details, .search-stats { margin-top: 19px; border-top: 1px solid var(--line); padding-top: 19px }
 .decision-heading span { font-size: .87rem; color: var(--muted) }
 .selection {

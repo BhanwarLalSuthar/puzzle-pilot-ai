@@ -1,6 +1,7 @@
 """Read-only solver recordings for the local AI Lab."""
 
 from dataclasses import replace
+from logging import getLogger
 from math import isclose, log
 from threading import Lock
 from time import perf_counter
@@ -16,6 +17,10 @@ from puzzle_pilot.search.policy import EXPORTS
 
 MAX_NODES = 256
 LIVE = {"supervised-greedy", "rl-greedy", "rl-sampled"}
+
+
+class ModelUnavailable(RuntimeError):
+    """Safe public description of a missing or invalid local export."""
 
 
 class Recording(BaseModel):
@@ -178,16 +183,32 @@ class Lab:
 
     def _run(self, board: PuzzleBoard, mode: str, options: Recording) -> dict:
         assert self.actors is not None
-        solver = self.actors.solver(
-            mode, options.seed if options.seed is not None else 42, options.temperature or 1
-        )
+        solver = None
+        if mode != "classical":
+            name = "V2-D" if mode.startswith("supervised") else "RL-P2"
+            cached = name in self.actors.policies
+            try:
+                solver = self.actors.solver(
+                    mode, options.seed if options.seed is not None else 42, options.temperature or 1
+                )
+            except (ValueError, RuntimeError, OSError, KeyError) as exc:
+                folder, _ = EXPORTS[name]
+                raise ModelUnavailable(
+                    f"{name} is unavailable. Restore a verified export in artifacts/{folder} "
+                    "or select Classical MRV."
+                ) from exc
+            if not cached:
+                getLogger("uvicorn.error").info("Loaded verified Lab actor %s", name)
         start = perf_counter()
         if isinstance(solver, NeuralSolver) and solver.config is None:
             trace = live(board, solver, options.single)
         else:
             timings = {}
             actor = solver.actor if isinstance(solver, NeuralSolver) else None
-            config = self.actors.config if actor else classical_config(PROFILE)
+            config = (
+                solver.config if isinstance(solver, NeuralSolver) else classical_config(PROFILE)
+            )
+            assert config is not None
             # Bound the DFS event stream at its source, including unsuccessful branches.
             limits = replace(
                 config.limits,

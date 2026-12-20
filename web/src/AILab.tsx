@@ -5,21 +5,22 @@ import {
 } from 'lucide-react'
 import { Queen } from './Board'
 import { Decision, Metrics, Outcome, Position, SearchStats, Solver } from './Decision'
-import { ApiError, request, type Game } from './game'
-import { demos, phase, solvers, track, usePlayer, useRecording, type Mode, type Phase, type Trace } from './playback'
+import { ApiError, requestGame, type Game } from './game'
+import { demos, phase, position, solvers, track, usePlayer, useRecording, type Mode, type Phase, type Trace } from './playback'
 import './lab.css'
 
 function Playback({ player, title }: { player: ReturnType<typeof usePlayer>; title: string }) {
   const { index, length, running, ended, seek, toggle, speed, setSpeed } = player
   return <div className="playback">
+    <p className="playback-note">Precomputed playback · {player.duration.toFixed(1)} s at {speed}×</p>
     <label className="timeline">{title}
       <input id="timeline" aria-label="Decision timeline" type="range" min="0" max={length} value={index}
         style={{ '--played': 100 * index / (length || 1) + '%' } as CSSProperties}
-        onChange={e => seek(+e.target.value)} />
+        disabled={!length} onChange={e => seek(+e.target.value)} />
       <span>{index} / {length}</span>
     </label>
     <div className="transport">
-      <button aria-label="Restart" title="Restart recording" onClick={() => seek(0)}><RotateCcw /></button>
+      <button aria-label="Restart" title="Restart recording" disabled={!length} onClick={() => seek(0)}><RotateCcw /></button>
       <button aria-label="Previous step" title="Previous step" disabled={!index} onClick={() => seek(index-1)}><StepBack /></button>
       <button className="primary" disabled={!length} onClick={toggle}>
         {running ? <Pause /> : <Play />}{running ? 'Pause' : ended ? 'Replay' : index ? 'Resume' : 'Run'}
@@ -40,8 +41,13 @@ function Overlay({ enabled, toggle }: { enabled: boolean; toggle: () => void }) 
   </button>
 }
 
-function Comparison({ game, traces, change, player, overlay, toggle, initialTab }: {
-  game: Game; traces: Trace[]; change: (i: number, mode: Mode) => void
+function SkipPosition({ disabled }: { disabled: boolean }) {
+  return !disabled && <button className="skip-position"
+    onClick={() => document.getElementById('timeline')?.focus()}>Skip to playback</button>
+}
+
+function Comparison({ game, traces, player, overlay, toggle, initialTab }: {
+  game: Game; traces: Trace[]
   player: ReturnType<typeof usePlayer>; overlay: boolean; toggle: () => void; initialTab: number
 }) {
   const [tab, setTab] = useState(initialTab)
@@ -54,16 +60,19 @@ function Comparison({ game, traces, change, player, overlay, toggle, initialTab 
       {traces.map(({ mode }, i) => <button key={mode} aria-pressed={i === tab}
         onClick={() => setTab(i)}>{solvers[mode][0]}</button>)}
     </div>
+    <SkipPosition disabled={!player.length} />
     {traces.map((trace, i) => {
-      const frame = trace.frames[player.index]
+      const { frame, path } = position(trace, false, player.index)
       const step = Math.min(player.index, trace.actions.length)
       return <section key={trace.mode} className="lane" data-active={tab === i}>
         <div className="lane-title">
-          <Solver mode={trace.mode} other={traces[1-i].mode} change={mode => change(i, mode)} label={'Solver ' + (i+1)} />
+          <strong>{solvers[trace.mode][0]}</strong>
           <span role="status">{phase(trace, false, player.index, player.running, player.replay)}</span>
         </div>
-        <Position key={step} game={game} frame={frame} path={frame?.path ?? trace.actions} overlay={overlay} />
+        <Position key={step} game={game} frame={frame} path={path} overlay={overlay} />
         <div className="lane-count">Step {step} of {trace.actions.length} · {step} {step === 1 ? 'placement' : 'placements'}</div>
+        {player.index >= trace.actions.length && trace.search?.budget &&
+          <p>Search reached the {trace.search.budget} limit before verifying a solution.</p>}
         <Metrics trace={trace} />
       </section>
     })}
@@ -86,20 +95,19 @@ function Studio({ game, modes, seed, temperature, change, retry, initialTab }: S
   const player = usePlayer(length)
   const toggle = () => setOverlay(!overlay)
   const mode = modes[0]
-  const solver = <Solver mode={mode} change={m => change(0, m)} other={modes[1]} />
-  if (!traces) return <div className="waiting" role="status">
-    {error ? <><strong>Error</strong>{error}{solver}
+  if (!traces) return <div className="waiting">
+    {error ? <><span role="alert">{error}</span>
       <button className="outline" onClick={retry}>Retry</button></> :
-      <><LoaderCircle className="spin" />Loading recording…</>}
+      <span role="status"><LoaderCircle className="spin" />Loading recording…</span>}
   </div>
-  if (traces.length === 2) return <Comparison {...{ game, traces, change, player, overlay, toggle, initialTab }} />
+  if (traces.length === 2) return <Comparison {...{ game, traces, player, overlay, toggle, initialTab }} />
   const trace = traces[0]
   const { index, replay, running } = player
-  const frame = track(trace, explore)[index]
-  const path = frame?.path ?? trace.actions
+  const { frame, path } = position(trace, explore, index)
   const status = phase(trace, explore, index, running, replay)
   return <div className="studio">
     <section className="stage">
+      <SkipPosition disabled={!length} />
       <div className="board-meta">
         <span><Queen />{path.length} / {game.size} queens</span>
         {mode !== 'classical' && <Overlay enabled={overlay} toggle={toggle} />}
@@ -111,7 +119,6 @@ function Studio({ game, modes, seed, temperature, change, retry, initialTab }: S
       <div className="solver-head"><h3>Solver</h3>
         <span role="status" className="state" data-state={status}>{replay && frame ? 'Replay · ' : ''}{status}</span>
       </div>
-      {solver}
       <p>{solvers[mode][1]}{mode === 'rl-sampled' && ` Recorded with seed ${seed} at temperature ${temperature}.`}</p>
       {trace.search && <div className="tools views">
         {['Solution playback','Search exploration'].map((name, i) =>
@@ -146,8 +153,11 @@ export function Lab() {
     const controller = new AbortController()
     const { signal } = controller
     setState('Loading')
-    request('', { size: selection.size, seed: demos[selection.demo]?.seed }, signal)
+    requestGame('', { size: selection.size, seed: demos[selection.demo]?.seed }, signal)
       .then(next => {
+        if (next.size !== selection.size || next.revision !== 0) {
+          throw new ApiError(502, 'The local API returned an unexpected puzzle. Try again.')
+        }
         if (!signal.aborted) { setGame(next); setState('Ready') }
       }).catch(err => {
         if (signal.aborted) return
@@ -162,14 +172,14 @@ export function Lab() {
   }
   function change(i: number, mode: Mode) {
     setInitialTab(i)
-    setModes(modes.map((m, j) => i === j ? mode : m))
+    setModes(current => current.map((m, j) => i === j ? mode : m))
   }
   return <main className="lab">
     <div className="lab-heading">
       <h1>AI Lab<FlaskConical /></h1>
       <button className="outline compare-toggle" aria-pressed={compare}
-        onClick={() => setModes(compare ? [modes[0]] :
-          [modes[0], modes[0] === 'rl-greedy' ? 'supervised-greedy' : 'rl-greedy'])}>
+        onClick={() => setModes(current => current.length === 2 ? [current[0]] :
+          [current[0], current[0] === 'rl-greedy' ? 'supervised-greedy' : 'rl-greedy'])}>
         <Columns2 />Compare
       </button>
       <label className="picker puzzles">
@@ -184,21 +194,24 @@ export function Lab() {
     </div>
     <div className="identity">{demo >= 0 ? 'Curated demo · Seed ' + demos[demo].seed :
       'Random puzzle · ' + (game?.id.slice(0, 8) ?? '…')} · CPU recording</div>
+    <div className="lab-solvers">
+      {modes.map((mode, i) => <Solver key={i} mode={mode} other={modes[1-i]}
+        change={next => change(i, next)} label={compare ? 'Solver ' + (i + 1) : 'Solver'} />)}
+    </div>
     {modes.includes('rl-sampled') && <form className="sampling" onSubmit={e => {
       e.preventDefault()
       const data = new FormData(e.currentTarget)
       setSampling({ seed: Number(data.get('seed')), temperature: Number(data.get('temperature')) })
-      setRevision(revision + 1)
+      setRevision(current => current + 1)
     }}>
       <label>Temperature<input name="temperature" type="number" required min=".1" max="5" step=".1" defaultValue={sampling.temperature} /></label>
       <label>Sampling seed<input name="seed" type="number" required min="0" max={Number.MAX_SAFE_INTEGER} defaultValue={sampling.seed} /></label>
       <button className="outline">Apply</button>
     </form>}
-    {game && <button className="skip-position" onClick={() => document.getElementById('timeline')?.focus()}>Skip to playback</button>}
     {state === 'Error' ? <div className="waiting" role="alert">{error}
       <button className="outline" onClick={() => choose(demo)}>Retry</button></div> :
       game ? <Studio key={[game.id, ...modes, revision].join('/')} {...{ game, modes, change, initialTab, ...sampling }}
-        retry={() => setRevision(revision + 1)} /> :
+        retry={() => setRevision(current => current + 1)} /> :
       <div className="waiting" role="status"><LoaderCircle className="spin" />Loading puzzle…</div>}
   </main>
 }

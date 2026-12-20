@@ -11,6 +11,7 @@ from puzzle_pilot.environment import PuzzleBoard
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--live-browser", action="store_true", help="Test the running local app")
     parser.addoption("--browser-channel", choices=("chrome", "chromium"), default="chrome")
+    parser.addoption("--browser-url", default="http://127.0.0.1:5173")
 
 
 @pytest.fixture(scope="session")

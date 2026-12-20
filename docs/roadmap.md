@@ -32,6 +32,7 @@
 | 8B | [Playwright automation on our local puzzle UI](phase8b.md) | Complete |
 | 8C | [Live and search-guided trained browser policies](phase8c.md) | Complete |
 | 8D | [Interactive AI Lab, neural decisions and search playback](phase8d.md) | Complete, awaiting owner review |
+| 8E | [Reliability, integration verification and product hardening](phase8e.md) | Complete, awaiting owner review |
 | 9 | OpenCV-based visual input | Planned |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |

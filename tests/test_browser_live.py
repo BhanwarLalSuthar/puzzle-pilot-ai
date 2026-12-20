@@ -1,5 +1,6 @@
 """Opt-in integration tests against the running loopback application."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,10 @@ PROFILE = Path(__file__).resolve().parents[1] / "configs" / "search" / "phase7h2
 def desktop(request):
     if not request.config.getoption("--live-browser"):
         pytest.skip("Start the app and pass --live-browser")
-    return BrowserOptions(channel=request.config.getoption("--browser-channel"))
+    return BrowserOptions(
+        url=request.config.getoption("--browser-url"),
+        channel=request.config.getoption("--browser-channel"),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -90,7 +94,7 @@ def test_partial_notes_history_reset_and_completion(page, desktop, solver, tmp_p
 
 
 def test_size_new_puzzle_desktop_and_mobile(browser, desktop, solver, tmp_path):
-    mobile = BrowserOptions(channel=desktop.channel, width=390, height=844, mobile=True)
+    mobile = replace(desktop, width=390, height=844, mobile=True)
     with isolated_page(browser, mobile) as page:
         open_app(page, mobile, 4, 42)
         initial = observe(page)

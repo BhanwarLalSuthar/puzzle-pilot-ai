@@ -66,7 +66,7 @@ export function Outcome({ trace, status, change }: { trace: Trace; status: strin
     <h2>{trace.status === 'SOLVED' ? <Trophy /> : <CircleAlert />}{status}</h2>
     <p>{solvers[trace.mode][0]} · {trace.actions.length} placements</p>
     {trace.status === 'DEAD_END' && <p>No legal moves remain. Step back to inspect the path.</p>}
-    {trace.search?.budget && <p>Search stopped at the {trace.search.budget} limit.</p>}
+    {trace.search?.budget && <p>Search reached the {trace.search.budget} limit before verifying a solution.</p>}
     <Metrics trace={trace} />
     <p>Processing excludes playback. Search time includes inference.</p>
     <button className="outline" onClick={change}>Try another solver</button>

@@ -52,13 +52,15 @@ completion dialog opens. Wait for the dialog separately after the final click.
    one Tab stop. Focus stays on the selected cell through ordinary updates.
 3. Wait for the expected attribute change or visible rejection and an idle
    board. A fast response may finish before an observer sees the busy flag.
-   A rejected action preserves placements and history. A stale response
-   triggers a read and a message. Inspect the position before acting again.
+   A rejected action preserves placements and history. A stale revision or
+   ambiguous acknowledgment triggers a read and a message. Inspect the
+   position before acting again.
 4. Undo or remove a queen at a dead end. On completion the native dialog
    is named **Puzzle completed**. Close it with Escape or **Close** to review
    the board, or choose **Play another puzzle**.
 5. Reacquire the board and cells after creation. On disconnection wait for
-   service recovery. An expired session needs a new puzzle.
+   service recovery. Sessions expire after one hour without accepted access
+   and can be evicted earlier at capacity. An expired session needs a new puzzle.
 
 Use only the displayed Play puzzle and controls for browser interaction.
 Play markup omits solution metadata, expert moves, target distributions,

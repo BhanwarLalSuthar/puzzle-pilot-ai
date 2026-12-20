@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { Board, Queen } from './Board'
 import { Lab } from './AILab'
-import { ApiError, request, useClock, type Game } from './game'
+import { ApiError, requestGame, useClock, type Game } from './game'
 
 function Rules() {
   return <ul className="rules">
@@ -83,13 +83,20 @@ export default function App() {
     try {
       let next: Game
       try {
-        next = await request(path, body)
+        next = await requestGame(path, body)
+        if (!fresh && game && (next.id !== game.id || next.revision !== game.revision + 1)) {
+          throw new ApiError(502, 'The local API returned an unexpected board revision.')
+        }
       } catch (err) {
-        if (!game || fresh || !(err instanceof ApiError) || err.status !== 409) throw err
-        next = await request('/' + game.id)
+        // A commit may survive a lost or malformed acknowledgment. Read once
+        // to reconcile the position while leaving the original toggle alone.
+        if (!game || fresh || (err instanceof ApiError && err.status < 500 && err.status !== 409)) throw err
+        next = await requestGame('/' + game.id)
+        if (next.id !== game.id || next.revision < game.revision) throw err
         setError('Board refreshed. Check your position and try again.')
       }
       setGame(next)
+      if (!fresh && next.revision === game?.revision) return
       if (fresh || next.moves === 0) {
         clock.reset()
         setNotes(new Set())

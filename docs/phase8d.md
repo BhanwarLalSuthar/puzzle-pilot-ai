@@ -4,6 +4,7 @@ Start the [local app](../README.md#play-regional-queens-locally) and open
 [AI Lab](http://127.0.0.1:5173/#lab). The Lab has a separate puzzle session.
 Switching back to Play keeps the human position and notes. A page refresh
 starts over. The usual single-process session capacity and eviction rules apply.
+See the [Phase 8E notes](phase8e.md) for current session expiry and launch options.
 
 ## Reading a recording
 
@@ -30,6 +31,7 @@ refer to the entire legal board before restricting choices to the MRV row.
 Pause, step backward or forward, scrub, restart or replay at 0.5× through 4×.
 These actions reuse the recording, including every sampled draw. Changing the
 puzzle, solver pair or applied sampling settings creates a new recording.
+The timeline shows the nominal duration of the precomputed playback at the selected speed.
 The client aborts superseded requests, checks identity and revision and discards
 unmounted responses. Disconnecting a client can leave bounded work finishing
 on the server.

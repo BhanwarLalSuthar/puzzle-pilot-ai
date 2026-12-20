@@ -1,5 +1,9 @@
 """Exercise session-bound recordings through FastAPI and the real portable actors."""
 
+from concurrent.futures import ThreadPoolExecutor
+from shutil import copytree
+from threading import Event
+
 import numpy as np
 import pytest
 import torch
@@ -9,8 +13,9 @@ from puzzle_pilot.api.lab import MAX_NODES, Lab
 from puzzle_pilot.environment import PuzzleBoard
 from puzzle_pilot.evaluation.held_out_run import model_fingerprint
 from puzzle_pilot.evaluation.inference_artifact import ranked_actions
+from puzzle_pilot.search import actors
 from puzzle_pilot.search.actors import ROOT as PROJECT
-from puzzle_pilot.search.policy import EXPORTS
+from puzzle_pilot.search.policy import EXPORTS, Policy
 from test_web_api import ROOT, change, create, move, request
 
 
@@ -167,3 +172,60 @@ def test_stale_and_terminal(studio, monkeypatch):
 def test_boundaries(fields):
     body = dict(size=4, solvers=["classical"]) | fields
     assert change(create(), "lab", **body).status_code == 422
+
+
+def test_missing_and_corrupt_exports_preserve_play_and_classical(studio, monkeypatch, tmp_path):
+    monkeypatch.setattr(actors, "ROOT", tmp_path)
+    game = create()
+    mode = {"size": 4, "solvers": ["supervised-greedy"]}
+    folder, _ = EXPORTS["V2-D"]
+    target = tmp_path / "artifacts" / folder
+    for corrupt in (False, True):
+        if corrupt:
+            copytree(PROJECT / "artifacts" / folder, target)
+            (target / "model.pt").write_bytes(b"invalid weights")
+        error = change(game, "lab", **mode)
+        assert error.status_code == 503
+        assert f"artifacts/{folder}" in error.json()["detail"]
+        assert str(tmp_path) not in error.text and not studio.actors.policies
+        assert record(game, "classical")[0]["status"] == "SOLVED"
+        assert request(f"{ROOT}/{game['id']}").json() == game
+    assert move(game, 0, 2)["moves"] == 1
+
+
+def test_overlapping_recordings_load_once_and_leave_play_responsive(studio, monkeypatch):
+    real_load = Policy.load
+    entered = Event()
+    release = Event()
+    other_started = Event()
+    real_record = studio.record
+    calls = []
+
+    def load(name, *args):
+        calls.append(name)
+        entered.set()
+        assert release.wait(10)
+        return real_load(name, *args)
+
+    def observed_record(board, options):
+        if options.solvers == ["supervised-hybrid"]:
+            other_started.set()
+        return real_record(board, options)
+
+    monkeypatch.setattr(Policy, "load", load)
+    monkeypatch.setattr(studio, "record", observed_record)
+    first, second, human = create(), create(), create()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(record, first, "supervised-greedy")
+        try:
+            assert entered.wait(5)
+            b = pool.submit(record, second, "supervised-hybrid")
+            assert other_started.wait(5)
+            assert request("/api/health").status_code == 200
+            assert move(human, 0, 2)["moves"] == 1
+            assert not b.done()
+        finally:
+            release.set()
+        assert a.result()[0]["status"] == "SOLVED"
+        assert b.result()[0]["status"] == "SOLVED"
+    assert calls == ["V2-D"]

@@ -20,7 +20,7 @@ from playwright.sync_api import (
 from .result import AgentError, Outcome
 
 DEFAULT_URL = "http://127.0.0.1:5173"
-START_HELP = "Run scripts/start_local_app.ps1 and check Vite and Uvicorn in its terminal."
+START_HELP = "Run scripts/start_local_app.ps1 and check the local URLs and logs it prints."
 
 
 def local_origin(url: str) -> str:
