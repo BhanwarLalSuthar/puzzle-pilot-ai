@@ -34,6 +34,7 @@
 | 8D | [Interactive AI Lab, neural decisions and search playback](phase8d.md) | Complete, awaiting owner review |
 | 8E | [Reliability, integration verification and product hardening](phase8e.md) | Complete, awaiting owner review |
 | 9A | [Screenshot dataset, single-board localization and grid geometry](phase9a.md) | Complete, awaiting owner review |
+| 9B | [Pixel-only region and symbol recognition, engine validation and frozen evaluation](phase9b.md) | Complete, awaiting owner review |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |
 

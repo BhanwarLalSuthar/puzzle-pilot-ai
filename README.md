@@ -18,7 +18,7 @@ The `src/puzzle_pilot` package contains the puzzle environment, solver, generato
 
 Phase 7A adds base Gymnasium for the reinforcement learning environment and its API checker.
 
-Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. Phase 9A uses optional OpenCV for CPU screenshot geometry. The Next.js dashboard remains future work.
+Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. Phases 9A and 9B use optional CPU OpenCV for screenshot geometry and state recognition. The Next.js dashboard remains future work.
 
 ## Windows installation
 
@@ -138,6 +138,21 @@ server or model. Look in `experiments/phase9a/standalone/` for a PNG overlay and
 JSON with the status, evidence and accepted geometry in screenshot pixels.
 The [Phase 9A guide](docs/phase9a.md) covers collection, evaluation, coordinate
 conversion and limitations.
+
+## Recognize a saved Play state
+
+With the same optional OpenCV installation, run the following on a complete
+viewport screenshot of one upright 4×4 through 8×8 Play board.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/recognize_board.py --image play.png
+```
+
+The command prints a JSON summary and saves evidence and an overlay in
+`experiments/phase9b/standalone/`. Only `RECOGNIZED` observations can be
+converted to a fresh `PuzzleBoard`. Marks remain separate. The command works
+offline and takes no game actions. See [Phase 9B](docs/phase9b.md) for the
+frozen study, gallery and failure modes.
 
 ## Verify the environment
 
@@ -474,10 +489,15 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 8D | [Interactive AI Lab and neural decision visualization](docs/phase8d.md) | Complete, awaiting owner review |
 | 8E | [Reliability, integration verification and product hardening](docs/phase8e.md) | Complete, awaiting owner review |
 | 9A | [Screenshot dataset and board geometry](docs/phase9a.md) | Complete, awaiting owner review |
+| 9B | [Pixel-only visual state recognition](docs/phase9b.md) | Complete, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 9B](docs/phase9b.md) reconstructed all 300 supported screenshots
+from 50 fresh Play layouts and rejected all 24 negatives in the frozen
+local Chrome study. CPU median latency on positives was 51.49 ms.
 
 [Phase 9A](docs/phase9a.md) localized all 80 supported screenshots and rejected
 all 12 negatives in a frozen evaluation on local Chrome. The 80 positives

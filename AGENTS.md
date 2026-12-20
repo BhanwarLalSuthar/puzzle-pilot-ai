@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 9A (screenshot geometry) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 9B (visual state recognition) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -67,6 +67,8 @@ Phase 8E hardens the [local integration](docs/phase8e.md). Preserve bounded sess
 
 Phase 9A adds [screenshot geometry](docs/phase9a.md). Keep production detection limited to pixels and detector settings. Keep DOM labels, image paths and scoring outside inference. Group all renderings by canonical layout. Preserve the frozen protocol, consumed evaluation corpus and predictions. Use development images for changes and new untouched groups for future evaluation. Await owner review before any later phase.
 
+Phase 9B adds [visual state recognition](docs/phase9b.md). Pass only pixels and frozen settings to recognition. Keep the independent geometry diagnostic in evaluation. Reject uncertain states, preserve legal dead ends and keep notes outside PuzzleBoard. Preserve the consumed recognition-v1 evaluation groups and frozen reports. Use development images for iteration and fresh canonical groups for any new evaluation. Stop before browser action integration or Phase 9C.
+
 ## Hardware and resource limits
 
 - Windows with Python 3.14 and Node.js 22.
@@ -86,7 +88,7 @@ Phase 9A adds [screenshot geometry](docs/phase9a.md). Keep production detection 
 7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
 8. Local Regional Queens application (8A), Playwright automation confined to it (8B), trained browser policies (8C), interactive AI Lab (8D), and reliability verification (8E).
-9. Computer vision using OpenCV, starting with single-board screenshot localization and grid geometry (9A).
+9. Computer vision using OpenCV, single-board localization and geometry (9A), followed by pixel-only state recognition (9B).
 10. FastAPI and Next.js dashboard.
 11. Benchmarking, deployment, and documentation.
 

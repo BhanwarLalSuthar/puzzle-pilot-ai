@@ -12,7 +12,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `evaluation`: observable placement baselines, rollout metrics, and dataset quality.
 - `rl` contains fixed-size Gymnasium environments, development puzzle sources, and sparse rewards.
 - `automation` confines browser interaction to the local puzzle environment.
-- `vision` infers Play geometry from a single image with NumPy and optional CPU OpenCV.
+- `vision` infers Play geometry, region partitions and visible symbols from one image with NumPy and optional CPU OpenCV.
 - `utils`: small shared utilities (future phases).
 
 Scripts provide developer entry points and tests verify behavior. Git keeps the placeholders for datasets, checkpoints, experiments, and logs and ignores generated contents.
@@ -885,7 +885,7 @@ The [vision pipeline](phase9a.md) has three independent boundaries.
    It tests dark outlines for square geometry, estimates the frame thickness,
    and scores five possible grid pitches using both axes. A unique qualifying
    board yields a frame and row-major cells in continuous screenshot pixels.
-   Rejections have no usable coordinates. The package imports no browser,
+   Rejections have no usable coordinates. The geometry detector imports no browser,
    application, model, engine or file-loading code.
 3. The evaluator verifies content hashes, invokes the detector on decoded
    pixels, saves the decision, then compares it with independent labels.
@@ -896,3 +896,19 @@ The geometry utilities keep browser conversion explicit. For an uncropped
 viewport use measured pixels per CSS unit on each axis. Scroll is already
 incorporated in viewport-relative browser bounds. The detector has no input
 for these scales and no path to a browser action.
+
+## Visual state recognition (Phase 9B)
+
+`vision.recognition.recognize(pixels, config)` calls the unchanged geometry
+detector. For each cell a normalized crop supplies a background estimate,
+foreground statistics and crown and mark comparisons. Each orthogonal
+neighbor pair supplies separator evidence. A flood fill joins cells across
+ordinary lines, then checks that every divider separates distinct components.
+The engine checks region structure and replays queens in displayed row-major
+order. No search or policy participates. A legal dead end remains observable.
+
+Only accepted observations support `to_board()`. This creates an independent
+engine board and leaves notes in the observation. Rejections retain available
+evidence for inspection. The scripts own all file I/O, collection and scoring.
+The [Phase 9B study](phase9b.md) separately measures downstream recognition
+using DOM rectangles after recording the primary pixel-only predictions.
