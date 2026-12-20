@@ -86,7 +86,9 @@ def launch(options: BrowserOptions) -> Iterator[Browser]:
 
 
 @contextmanager
-def isolated_page(browser: Browser, options: BrowserOptions) -> Iterator[Page]:
+def isolated_page(
+    browser: Browser, options: BrowserOptions, *, device_scale_factor: float = 1
+) -> Iterator[Page]:
     origin = local_origin(options.url)
 
     def restrict(route: Route) -> None:
@@ -98,6 +100,7 @@ def isolated_page(browser: Browser, options: BrowserOptions) -> Iterator[Page]:
 
     context = browser.new_context(
         viewport={"width": options.width, "height": options.height},
+        device_scale_factor=device_scale_factor,
         is_mobile=options.mobile,
         has_touch=options.mobile,
         service_workers="block",

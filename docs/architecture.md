@@ -12,6 +12,7 @@ The repository uses a `src` layout so package imports resolve from the installed
 - `evaluation`: observable placement baselines, rollout metrics, and dataset quality.
 - `rl` contains fixed-size Gymnasium environments, development puzzle sources, and sparse rewards.
 - `automation` confines browser interaction to the local puzzle environment.
+- `vision` infers Play geometry from a single image with NumPy and optional CPU OpenCV.
 - `utils`: small shared utilities (future phases).
 
 Scripts provide developer entry points and tests verify behavior. Git keeps the placeholders for datasets, checkpoints, experiments, and logs and ignores generated contents.
@@ -872,3 +873,26 @@ evidence. Failed branches remain available in a separate exploration track.
 No second network pass is needed. React plays the recorded arrays by index
 and leaves the session unchanged. See the [API, limits and interpretation
 guide](phase8d.md).
+
+## Screenshot geometry (Phase 9A)
+
+The [vision pipeline](phase9a.md) has three independent boundaries.
+
+1. The collector uses the loopback Playwright context, with an optional device
+   scale factor. It groups captures by canonical layout and records browser
+   rectangles from the rendered viewport. These labels stay in ignored manifests.
+2. `vision.detect` accepts uint8 BGR or grayscale pixels and optional settings.
+   It tests dark outlines for square geometry, estimates the frame thickness,
+   and scores five possible grid pitches using both axes. A unique qualifying
+   board yields a frame and row-major cells in continuous screenshot pixels.
+   Rejections have no usable coordinates. The package imports no browser,
+   application, model, engine or file-loading code.
+3. The evaluator verifies content hashes, invokes the detector on decoded
+   pixels, saves the decision, then compares it with independent labels.
+   The gallery reuses these saved decisions. The standalone CLI performs
+   image I/O and overlay drawing outside the detector.
+
+The geometry utilities keep browser conversion explicit. For an uncropped
+viewport use measured pixels per CSS unit on each axis. Scroll is already
+incorporated in viewport-relative browser bounds. The detector has no input
+for these scales and no path to a browser action.

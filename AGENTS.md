@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 8E (reliability and integration verification) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 9A (screenshot geometry) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -63,7 +63,9 @@ Phase 8C integrates [frozen V2-D and RL-P2 actors](docs/phase8c.md). Keep classi
 
 Phase 8D adds the [AI Lab](docs/phase8d.md). Keep human Play and browser automation independent of Lab recordings. Use the shared frozen actors and bounded search on revision-checked copies. Bind distributions to pre-placement states and preserve sampled paths, failures and planning events through replay. Keep the Supervised AI starting selection specific to the Lab. Run the focused Lab browser check after UI or recording changes.
 
-Phase 8E hardens the [local integration](docs/phase8e.md). Preserve bounded sessions and recording work, discard superseded recordings, and reconcile an ambiguous Play mutation with one read. Verify both frozen exports separately from the UI. Await owner review before any later phase.
+Phase 8E hardens the [local integration](docs/phase8e.md). Preserve bounded sessions and recording work, discard superseded recordings, and reconcile an ambiguous Play mutation with one read. Verify both frozen exports separately from the UI.
+
+Phase 9A adds [screenshot geometry](docs/phase9a.md). Keep production detection limited to pixels and detector settings. Keep DOM labels, image paths and scoring outside inference. Group all renderings by canonical layout. Preserve the frozen protocol, consumed evaluation corpus and predictions. Use development images for changes and new untouched groups for future evaluation. Await owner review before any later phase.
 
 ## Hardware and resource limits
 
@@ -84,7 +86,7 @@ Phase 8E hardens the [local integration](docs/phase8e.md). Preserve bounded sess
 7. Reinforcement learning environment engineering (7A), rollout collection (7B), Actor-Critic transfer and value integration (7C), bounded PPO diagnostics (7D), controlled stabilization (7E.1), reference regularization and critic isolation (7E.2), scratch PPO schedule comparison (7E.3), full pretrained comparison (7F), and independent evaluation (7G).
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
 8. Local Regional Queens application (8A), Playwright automation confined to it (8B), trained browser policies (8C), interactive AI Lab (8D), and reliability verification (8E).
-9. Computer vision using OpenCV.
+9. Computer vision using OpenCV, starting with single-board screenshot localization and grid geometry (9A).
 10. FastAPI and Next.js dashboard.
 11. Benchmarking, deployment, and documentation.
 

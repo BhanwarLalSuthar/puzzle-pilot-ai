@@ -18,7 +18,7 @@ The `src/puzzle_pilot` package contains the puzzle environment, solver, generato
 
 Phase 7A adds base Gymnasium for the reinforcement learning environment and its API checker.
 
-Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. OpenCV for vision and the Next.js dashboard remain future work.
+Phase 8A uses FastAPI and Uvicorn with React, TypeScript, Vite, Lucide and CSS. Phase 8B adds Python Playwright for local browser automation. Phase 9A uses optional OpenCV for CPU screenshot geometry. The Next.js dashboard remains future work.
 
 ## Windows installation
 
@@ -121,6 +121,23 @@ Hybrid modes search first and play a verified plan. Demos go under
 inventory and both exports. Run its first command again to resume, then use the
 second to audit the saved observations and rebuild reports. See [Phase 8C](docs/phase8c.md)
 for all six modes, sampling, video and the matched results.
+
+## Detect a Play board in a screenshot
+
+Save a viewport PNG with one complete, unobstructed Play board. From the
+repository root, install the optional vision dependency in the existing
+environment and replace `play.png` with your screenshot path.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install opencv-python==5.0.0.93
+.\.venv\Scripts\python.exe scripts/detect_board.py play.png
+```
+
+Use only one OpenCV distribution per environment. This command needs no running
+server or model. Look in `experiments/phase9a/standalone/` for a PNG overlay and
+JSON with the status, evidence and accepted geometry in screenshot pixels.
+The [Phase 9A guide](docs/phase9a.md) covers collection, evaluation, coordinate
+conversion and limitations.
 
 ## Verify the environment
 
@@ -456,11 +473,15 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 8C | [Live neural decisions and neural-guided planning in Chrome](docs/phase8c.md) | Complete |
 | 8D | [Interactive AI Lab and neural decision visualization](docs/phase8d.md) | Complete, awaiting owner review |
 | 8E | [Reliability, integration verification and product hardening](docs/phase8e.md) | Complete, awaiting owner review |
-| 9 | Computer vision with OpenCV | Planned |
+| 9A | [Screenshot dataset and board geometry](docs/phase9a.md) | Complete, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 9A](docs/phase9a.md) localized all 80 supported screenshots and rejected
+all 12 negatives in a frozen evaluation on local Chrome. The 80 positives
+represent 20 distinct layouts. Geometry is independent of the Playwright agent.
 
 [Phase 8D](docs/phase8d.md) adds CPU policy recordings, bounded search exploration and synchronized comparison in React. Play remains independent of inference.
 
