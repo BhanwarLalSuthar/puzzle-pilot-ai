@@ -37,6 +37,7 @@
 | 9B | [Pixel-only region and symbol recognition, engine validation and frozen evaluation](phase9b.md) | Complete, awaiting owner review |
 | 9C | [Screenshot-to-solution pipeline, CLI, and local API](phase9c.md) | Complete, awaiting owner review |
 | 10A | [Autonomous Chrome agent for local Play](phase10a.md) | Complete, awaiting owner review |
+| 10B | [Chrome agent readiness, cancellation, recovery and native verification](phase10b.md) | Complete, awaiting owner review |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |
 

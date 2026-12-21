@@ -1,4 +1,5 @@
 import type { Command, Snapshot } from './adapter'
+import { dispatch, type PageControls } from './controls'
 
 // This file is injected in the isolated world of a single checked main frame.
 ;(() => {
@@ -10,6 +11,7 @@ import type { Command, Snapshot } from './adapter'
     [...document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(
       (button) => button.textContent?.trim() === 'Queen',
     )
+  class Obstructed extends Error {}
   function inspect(): Snapshot {
     const board = document.querySelector<HTMLElement>(boardSelector)
     const status = document.querySelector<HTMLElement>('[data-testid="board-status"]')
@@ -41,7 +43,7 @@ import type { Command, Snapshot } from './adapter'
       getComputedStyle(board).visibility !== 'visible' ||
       window.visualViewport?.scale !== 1
     )
-      throw Error('Fit the entire board in view. Scroll or zoom out, then resume.')
+      throw new Obstructed('Fit the entire board in view. Scroll or zoom out, then resume.')
     return {
       puzzle: board.dataset.puzzleId,
       revision: Number(board.dataset.revision),
@@ -61,6 +63,37 @@ import type { Command, Snapshot } from './adapter'
         height,
       ].join('/'),
     }
+  }
+
+  const play: PageControls = {
+    inspect,
+    selectQueen() {
+      if (queen()!.getAttribute('aria-pressed') === 'false') queen()!.click()
+    },
+    closeCompletion() {
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')!.click()
+    },
+    place(target) {
+      const {
+        row,
+        col,
+        point: [x, y],
+      } = target
+      const cell = document.elementFromPoint(x, y)?.closest('button')
+      if (
+        ![row, col].every((i) => Number.isInteger(i) && i >= 0 && i < 8) ||
+        !cell?.closest(boardSelector) ||
+        cell.disabled ||
+        cell.dataset.testid !== 'cell-' + row + '-' + col ||
+        cell.dataset.row !== String(row) ||
+        cell.dataset.col !== String(col) ||
+        cell.dataset.queen !== 'false' ||
+        cell.getAttribute('aria-disabled') !== 'false' ||
+        queen()!.getAttribute('aria-pressed') !== 'true'
+      )
+        throw Error('Mapped target is blocked, occupied or incorrect')
+      cell.click()
+    },
   }
 
   chrome.runtime.onConnect.addListener((port) => {
@@ -102,41 +135,13 @@ import type { Command, Snapshot } from './adapter'
           !['read', 'queen', 'close', 'place'].includes(msg.kind)
         )
           throw Error('Control interrupted')
-        const page = inspect()
-        if (msg.kind !== 'read') {
-          if (page.busy || JSON.stringify(msg.before) !== JSON.stringify(page))
-            throw Error('Page changed before interaction')
-          if (msg.kind === 'close' && page.dialog && page.solved) {
-            document
-              .querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')!
-              .click()
-          } else if (msg.kind === 'queen' && !page.solved) {
-            if (queen()!.getAttribute('aria-pressed') === 'false') queen()!.click()
-          } else if (msg.kind === 'place' && !page.solved && !page.dialog) {
-            const {
-              row,
-              col,
-              point: [x, y],
-            } = msg.target
-            const cell = document.elementFromPoint(x, y)?.closest('button')
-            if (
-              ![row, col].every((i) => Number.isInteger(i) && i >= 0 && i < 8) ||
-              !cell?.closest(boardSelector) ||
-              cell.disabled ||
-              cell.dataset.testid !== 'cell-' + row + '-' + col ||
-              cell.dataset.row !== String(row) ||
-              cell.dataset.col !== String(col) ||
-              cell.dataset.queen !== 'false' ||
-              cell.getAttribute('aria-disabled') !== 'false' ||
-              queen()!.getAttribute('aria-pressed') !== 'true'
-            )
-              throw Error('Mapped target is blocked, occupied or incorrect')
-            cell.click()
-          } else throw Error('Unexpected control')
-        }
+        const page = dispatch(play, msg)
         port.postMessage({ id: msg.id, page })
       } catch (error) {
-        port.postMessage({ id: sequence, error: String(error) })
+        port.postMessage({
+          id: sequence, obstructed: error instanceof Obstructed,
+          error: error instanceof Error ? error.message : String(error),
+        })
       }
     })
   })

@@ -41,7 +41,7 @@ class Panel:
             str(ROOT / "scripts/activate_extension.ps1"),
             str(pid),
         ]
-        subprocess.run(self.toolbar_command, check=True)
+        subprocess.run(self.toolbar_command, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
         page.wait_for_timeout(1050)
         target = next(
             i
@@ -88,10 +88,19 @@ class Panel:
         return value["result"].get("value")
 
     def click(self, label):
-        self.js(
+        button = (
             "[...document.querySelectorAll('button')].find(b=>!b.disabled && "
-            f"(b.textContent.trim()||b.ariaLabel)==={json.dumps(label)}).click()"
+            f"(b.textContent.trim()||b.ariaLabel)==={json.dumps(label)})"
         )
+        # Readiness may settle after the page load event. Wait only before
+        # dispatch, never retry the click or automatically choose Resume.
+        if label in ("Start Agent", "Restart analysis"):
+            deadline = time.monotonic() + 5
+            while not self.js("!!" + button):
+                if time.monotonic() > deadline:
+                    raise TimeoutError((label, self.js("document.body.innerText")))
+                self.page.wait_for_timeout(80)
+        self.js(button + ".click()")
 
     def select(self, value, index=0):
         self.js(f"""(()=>{{const s=document.querySelectorAll('select')[{index}];
@@ -134,7 +143,7 @@ def smoke(panel):
     panel.shot("completed")
 
 
-def run(check):
+def run(check, *, scale: float | None = None):
     OUT.mkdir(exist_ok=True, parents=True)
     exe = next(
         (Path(os.environ["LOCALAPPDATA"]) / "ms-playwright").glob(
@@ -159,6 +168,7 @@ def run(check):
                 f"--disable-extensions-except={EXT}",
                 "--window-size=1480,970",
                 "--disable-sync",
+                *([f"--force-device-scale-factor={scale}"] if scale else []),
                 "--force-renderer-accessibility",
                 "--no-first-run",
             ],

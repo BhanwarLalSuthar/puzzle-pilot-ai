@@ -14,7 +14,8 @@ import {
 import '@fontsource-variable/dm-sans'
 import './style.css'
 import {
-  active,
+  checking, readiness, sameDocument,
+  type Capture, type Page,
   modes,
   ports,
   speeds,
@@ -24,14 +25,15 @@ import {
   type Port,
 } from './core'
 import { Agent, initial } from './agent'
-import { capabilities } from './api'
-import { current } from './adapter'
+import { capabilities, ServiceError } from './api'
+import { Mounting, playDocument } from './adapter'
 
 function Preview({ board, target }: { board: Position; target?: number }) {
   return (
     <div
       className="preview"
-      aria-label="Recognized position"
+      role="img"
+      aria-label={'Last recognized board, ' + board.queens.length + ' of ' + board.size + ' queens'}
       style={{ gridTemplateColumns: 'repeat(' + board.size + ',1fr)' }}
     >
       {board.regions.flat().map((color, i) => (
@@ -60,86 +62,105 @@ function Preview({ board, target }: { board: Position; target?: number }) {
 
 function Panel() {
   const [report, setReport] = useState(initial)
-  const [available, setAvailable] = useState<Mode[]>([])
-  const [connection, setConnection] = useState('Checking…')
-  const [page, setPage] = useState(false)
+  const [service, setService] = useState(checking)
+  const [attempt, retry] = useState(0)
+  const [page, setPage] = useState<Page>()
+  const [grants, setGrants] = useState<Record<string, Capture>>({})
   const [settings, showSettings] = useState(false)
   const [details, showDetails] = useState(false)
   const [theme, setTheme] = useState(localStorage.theme || 'Auto')
   const [port, setPort] = useState<Port>(ports.find((p) => String(p) === localStorage.port) ?? 8000)
   const [mode, setMode] = useState<Mode>('classical')
   const [speed, setSpeed] = useState<Options['speed']>('Normal')
-  const [agent] = useState(
-    () =>
-      new Agent(setReport, (list) => {
-        setAvailable(list)
-        setConnection(list.length ? 'Connected' : 'Offline')
-      }),
-  )
-  const { state, message, metrics, board, target, probability } = report
-  const running = active(state)
+  const [agent] = useState(() => new Agent(setReport, setService, (doc, value) => {
+    setGrants((old) => old[doc.documentId] === value ? old : { ...old, [doc.documentId]: value })
+  }))
+  const { state, message, metrics, target, probability } = report
+  const capture = (page && grants[page.documentId]) || 'unknown'
+  const { ready, running, reason } = readiness(service, page, capture, mode, state)
+  const { connection, modes: available } = service
   const paused = state === 'PAUSED'
-  const ready = available.includes(mode)
+  const original = !!(page && report.page && sameDocument(page, report.page))
+  const board = original ? report.board : undefined
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.theme = theme
   }, [theme])
   useEffect(() => {
-    if (running) return
     const controller = new AbortController()
+    const { signal } = controller
     localStorage.port = port
-    const check = () =>
-      capabilities(port, controller.signal)
-        .then((list) => {
-          if (!controller.signal.aborted) {
-            setAvailable(list)
-            setConnection('Connected')
-          }
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            setAvailable([])
-            setConnection('Offline')
-          }
-        })
-    void check()
-    const timer = setInterval(check, 6000)
-    return () => {
-      controller.abort()
-      clearInterval(timer)
-    }
-  }, [port, running])
+    setService(checking)
+    capabilities(port, signal).then(
+      (value) => { if (!signal.aborted) setService(value) },
+      (error: ServiceError) => { if (!signal.aborted) setService(error.service) },
+    )
+    return () => controller.abort()
+  }, [port, attempt])
   useEffect(() => {
-    const check = () =>
-      current().then(
-        () => setPage(true),
-        () => setPage(false),
+    let serial = 0
+    let timer: number
+    function check() {
+      const token = ++serial
+      clearTimeout(timer)
+      playDocument().then(
+        (doc) => { if (serial === token) setPage(doc) },
+        (error) => {
+          if (serial !== token) return
+          setPage(undefined)
+          // Play can mount after Chrome reports the document complete.
+          if (error instanceof Mounting) timer = window.setTimeout(check, 900)
+        },
       )
-    void check()
-    chrome.tabs.onActivated.addListener(check)
-    chrome.tabs.onUpdated.addListener(check)
-    const stop = () => agent.cancel('STOPPED')
-    const hide = () => {
-      if (document.hidden) stop()
     }
+    function updated(_: number, change: { status?: string; url?: string; title?: string }) {
+      if (change.status || change.url || change.title) check()
+    }
+    function activated(msg: { activated?: number; windowId?: number }, sender: chrome.runtime.MessageSender) {
+      if (sender.id !== chrome.runtime.id || sender.tab || !msg?.activated) return
+      check()
+      void playDocument().then((doc) => {
+        if (doc.tabId === msg.activated && doc.windowId === msg.windowId)
+          setGrants((old) => ({ ...old, [doc.documentId]: 'activated' }))
+      }).catch(() => {})
+    }
+    check()
+    chrome.runtime.onMessage.addListener(activated)
+    chrome.tabs.onActivated.addListener(check)
+    chrome.tabs.onUpdated.addListener(updated)
+    const stop = () => agent.cancel('STOPPED')
+    const hide = () => { if (document.hidden) stop() }
     window.addEventListener('pagehide', stop)
     document.addEventListener('visibilitychange', hide)
     return () => {
+      ++serial
+      clearTimeout(timer)
       stop()
+      chrome.runtime.onMessage.removeListener(activated)
       chrome.tabs.onActivated.removeListener(check)
-      chrome.tabs.onUpdated.removeListener(check)
+      chrome.tabs.onUpdated.removeListener(updated)
       window.removeEventListener('pagehide', stop)
       document.removeEventListener('visibilitychange', hide)
     }
   }, [agent])
-  const start = (resume = false) => void agent.start({ mode, port, speed }, resume)
+  const start = (resume = false) => {
+    if (ready && page) void agent.start({ mode, port, speed }, page, resume)
+  }
+  const reconnect = () => retry((n) => n + 1)
+  const guidance = reason || (paused && !original ? 'Return to the original puzzle or restart analysis.'
+    : paused && report.interruption === 'capture' ? 'Activated. Resume to verify capture.'
+    : paused && report.interruption === 'service'
+      ? 'Review Play and resume for a fresh scan.'
+    : state === 'IDLE' || (!original && !running)
+      ? 'Keep the full board visible. Start to scan and place queens.'
+      : message)
   const inference = metrics.inference.at(-1)
   return (
-    <main data-state={state} data-report={JSON.stringify(report)}>
+    <main data-state={state} data-capture={capture} data-vision={service.vision} data-report={JSON.stringify(report)}>
       <header>
         <img width="26" src="pilot.svg" alt="" />
         <strong>PuzzlePilot</strong>
-        <small className={available.length ? 'online' : ''}>● {connection}</small>
+        <small className={connection === 'Connected' ? 'online' : ''}>● {connection}</small>
         <button
           className="icon"
           aria-label="Settings"
@@ -156,7 +177,10 @@ function Panel() {
             <select
               disabled={running}
               value={port}
-              onChange={(e) => setPort(Number(e.target.value) as Port)}
+              onChange={(e) => {
+                setService(checking)
+                setPort(Number(e.target.value) as Port)
+              }}
             >
               {ports.map((p) => (
                 <option key={p}>{p}</option>
@@ -171,37 +195,37 @@ function Panel() {
               ))}
             </select>
           </label>
+          <button disabled={running} onClick={reconnect} aria-label="Check connection" title="Check connection">
+            <RotateCcw />
+          </button>
         </section>
       )}
       <div className="site">
         {page ? <CircleCheck /> : <ScanLine />}
-        {page ? 'Local Play' : 'Open local Play and click the toolbar icon'}
+        {page ? 'Local Play' : 'Play unavailable'}
+        <small>Capture {{ verified: 'verified', unknown: 'unverified', activated: 'activated', denied: 'blocked' }[capture]}</small>
       </div>
-      <section className="display">
-        <div className="line">
-          <b>{board ? board.size + ' × ' + board.size : 'Regional Queens'}</b>
-          <span>
-            <Crown />
-            {board ? board.queens.length + ' / ' + board.size : '—'}
-          </span>
-        </div>
-        <progress
-          aria-label="Queens placed"
-          value={board?.queens.length ?? 0}
-          max={board?.size ?? 1}
-        />
+      <section className={'display' + (reason ? ' warning' : '')}>
+        {board && <>
+          <div className="line">
+            <b>Regional Queens · {board.size} × {board.size}</b>
+            <span><Crown />{board.queens.length} / {board.size}</span>
+          </div>
+          <progress aria-label="Last recognized queens" value={board.queens.length} max={board.size} />
+        </>}
         <div className="line summary">
-          {board ? (
-            <Preview board={board} target={target} />
-          ) : (
-            <div className="scan">
-              <ScanLine />
-            </div>
-          )}
+          {board ? <Preview board={board} target={target} /> :
+            <div className="scan">{running ? <ScanLine /> : <Crown />}</div>}
           <div role="status">
-            <b>{state.replaceAll('_', ' ').toLowerCase()}</b>
-            <p>{message}</p>
-            {inference !== undefined && <small>Inference {inference.toFixed(1)} ms</small>}
+            <b>{capture === 'denied' ? 'Allow capture' : reason ? 'Check readiness'
+              : state === 'IDLE' || (!original && !paused) ? 'Ready to scan'
+              : state === 'USER_CONTROL' ? 'You have control'
+              : state.replaceAll('_', ' ').toLowerCase()}</b>
+            <p>{guidance}</p>
+            {board && !running && !['COMPLETED', 'DEAD_END'].includes(state) &&
+              <small>Last scan</small>}
+            {service.issue && !running &&
+              <button className="retry" onClick={reconnect}><RotateCcw />Reconnect</button>}
           </div>
         </div>
       </section>
@@ -233,7 +257,7 @@ function Panel() {
             Pause
           </button>
         ) : (
-          <button className="primary" disabled={!ready || !page} onClick={() => start(paused)}>
+          <button className="primary" disabled={!ready || (paused && !original)} onClick={() => start(paused)}>
             <Play />
             {paused ? 'Resume' : 'Start Agent'}
           </button>
@@ -251,8 +275,8 @@ function Panel() {
           Take Over
         </button>
       )}
-      {!running && state !== 'IDLE' && (
-        <button className="wide" disabled={!ready || !page} onClick={() => start()}>
+      {paused && (
+        <button className="wide" disabled={!ready} onClick={() => start()}>
           <RotateCcw />
           Restart analysis
         </button>
@@ -263,7 +287,7 @@ function Panel() {
       </label>
       {details && (
         <p>
-          {modes[mode]} · {metrics.verified} moves verified
+          {modes[report.mode ?? mode]} · {metrics.verified} moves verified
           <br />
           {probability !== undefined
             ? 'Selected action probability ' + (100 * probability).toFixed(1) + '%'
@@ -272,14 +296,13 @@ function Panel() {
             <>
               <br />
               Recognition {metrics.recognition.at(-1)!.toFixed(1)} ms
+              {inference !== undefined && ' · Inference ' + inference.toFixed(1) + ' ms'}
             </>
           )}
         </p>
       )}
       <footer>
-        {connection === 'Offline'
-          ? 'Start the local API with vision enabled and check the port in Settings.'
-          : 'Visible tab images stay on this device. Keep the full board in view.'}
+        Visible tab images stay on this device. Capture is checked when you start.
       </footer>
     </main>
   )

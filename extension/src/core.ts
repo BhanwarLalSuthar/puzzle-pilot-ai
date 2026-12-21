@@ -42,7 +42,8 @@ export function allowed(from: State, to: State) {
 }
 export function supported(url?: string) {
   if (!url) return false
-  const u = new URL(url)
+  let u: URL
+  try { u = new URL(url) } catch { return false }
   return (
     ['127.0.0.1', 'localhost'].includes(u.hostname) &&
     u.protocol === 'http:' &&
@@ -128,4 +129,49 @@ export function cssPoint([x, y]: Pair, [w, h]: Pair, [width, height]: Pair): Pai
   )
     throw new Rejection('Invalid screenshot geometry')
   return [(x * width) / w, (y * height) / h]
+}
+
+export type Page = { windowId: number; tabId: number; documentId: string }
+export type Capture = 'unknown' | 'activated' | 'verified' | 'denied'
+export type Service = {
+  connection: 'Checking' | 'Connected' | 'Offline'
+  vision: 'unknown' | 'available' | 'unavailable'
+  modes: Mode[]
+  issue?: string
+}
+export const checking: Service = { connection: 'Checking', vision: 'unknown', modes: [] }
+export const activationHelp = 'Click the PuzzlePilot toolbar icon on this Play tab to allow capture.'
+
+export function readiness(service: Service, page: Page | undefined, capture: Capture,
+                          mode: Mode, state: State) {
+  const solver = service.modes.includes(mode)
+  const running = active(state)
+  const reason = !page ? 'Open local Play and click the PuzzlePilot toolbar icon.'
+    : capture === 'denied' ? activationHelp
+    : service.connection === 'Checking' ? 'Checking the local API…'
+    : service.issue || (service.vision !== 'available' ? 'Reconnect to local vision.'
+    : !solver ? modes[mode] + ' is unavailable. Restore its export or choose another solver.' : '')
+  return { solver, running, reason, ready: !running && !reason }
+}
+
+export function sameDocument(a: Page, b: Page) {
+  return a.tabId === b.tabId && a.windowId === b.windowId && a.documentId === b.documentId
+}
+
+export function captureWait(last: number, now: number) {
+  return Math.max(0, last + 540 - now)
+}
+export function captureError(error: unknown) {
+  const message = String(error)
+  if (/activeTab|<all_urls>|permission is required/i.test(message))
+    return new CaptureDenied(activationHelp)
+  return new Interrupted(/quota|MAX_CAPTURE/i.test(message)
+    ? 'Capture limit reached. Wait a moment and resume.'
+    : 'Chrome could not capture Play. Check the active window and resume.')
+}
+export class CaptureDenied extends Interrupted {}
+
+export function transient(status: string) {
+  return ['GRID_UNCERTAIN', 'SYMBOL_UNCERTAIN', 'REGION_UNCERTAIN',
+    'BOARD_NOT_FOUND', 'OBSTRUCTED_BOARD'].includes(status)
 }

@@ -1,4 +1,7 @@
-import { Interrupted, Rejection, supported, type Pair } from './core'
+import {
+  captureError, captureWait, Interrupted, Rejection, sameDocument, supported,
+  type Page, type Pair,
+} from './core.ts'
 
 export type Snapshot = {
   puzzle: string
@@ -10,12 +13,12 @@ export type Snapshot = {
   dialog: boolean
 }
 export type Target = { row: number; col: number; point: Pair }
-type Request =
+export type Request =
   | { kind: 'read' }
   | { kind: 'queen' | 'close'; before: Snapshot }
   | { kind: 'place'; before: Snapshot; target: Target }
 export type Command = Request & { id: number }
-export type Binding = { tabId: number; windowId: number; documentId: string; puzzle: string }
+export type Binding = Page & { puzzle: string }
 
 export interface Adapter {
   binding: Binding
@@ -28,6 +31,53 @@ export async function current() {
   if (!tab?.id || !supported(tab.url) || tab.status !== 'complete')
     throw new Rejection('Open local Play and click the PuzzlePilot toolbar icon.')
   return { tabId: tab.id, windowId: tab.windowId }
+}
+
+export class Mounting extends Rejection {}
+
+// A read-only main-frame probe binds Start to the document shown in the panel.
+// Host access to loopback makes this possible even without a capture grant.
+export async function playDocument(): Promise<Page> {
+  const tab = await current()
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId: tab.tabId },
+    func: () => document.title === 'Regional Queens · PuzzlePilot' &&
+      !!document.querySelector('[data-testid="puzzle-board"][data-puzzle-id]'),
+  })
+  if (!frame?.result || frame.frameId !== 0 || !frame.documentId)
+    throw new Mounting('Waiting for local Play.')
+  return { ...tab, documentId: frame.documentId }
+}
+
+export async function watchWorker(signal: AbortSignal, interrupt: (reason: string) => void) {
+  const reason = 'Extension worker stopped. Review Play and resume.'
+  signal.throwIfAborted()
+  const port = chrome.runtime.connect({ name: 'run' })
+  const generation = await new Promise<string>((resolve, reject) => {
+    const stop = () => reject(new Interrupted(reason))
+    const timer = setTimeout(stop, 3000)
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer)
+      port.disconnect()
+      stop()
+    }, { once: true })
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError
+      if (!signal.aborted) interrupt(reason)
+      stop()
+    })
+    port.onMessage.addListener((id) => {
+      clearTimeout(timer)
+      if (typeof id === 'string') resolve(id)
+      else stop()
+    })
+  })
+  return async () => {
+    signal.throwIfAborted()
+    const id = await chrome.runtime.sendMessage('generation').catch(() => null)
+    signal.throwIfAborted()
+    if (id !== generation) throw new Interrupted(reason)
+  }
 }
 
 export function delay(ms: number, signal?: AbortSignal) {
@@ -49,12 +99,19 @@ export async function connect(
   run: string,
   signal: AbortSignal,
   interrupt: (reason: string) => void,
+  selected: Page,
   previous?: Binding,
 ): Promise<Adapter> {
   let lastCapture = performance.now()
   const { tabId, windowId } = await current()
-  if (previous && (previous.tabId !== tabId || previous.windowId !== windowId))
-    throw new Rejection('Return to the original tab or restart analysis.')
+  if (selected.tabId !== tabId || selected.windowId !== windowId)
+    throw new Interrupted('Active tab changed.')
+  if (previous && !sameDocument(previous, selected))
+    throw new Rejection('Document changed. Start a new run.')
+  const checkWorker = await watchWorker(signal, interrupt)
+  const focus = (id: number) => {
+    if (id !== windowId) interrupt('Window changed. Return to Play and resume.')
+  }
   const onSwitch = (info: { windowId: number; tabId: number }) => {
     if (info.windowId === windowId && info.tabId !== tabId) interrupt('Active tab changed.')
   }
@@ -62,18 +119,20 @@ export async function connect(
     if (id === tabId && (change.status === 'loading' || change.url)) interrupt('Page changed.')
   }
   signal.throwIfAborted()
+  chrome.windows.onFocusChanged.addListener(focus)
   chrome.tabs.onActivated.addListener(onSwitch)
   chrome.tabs.onUpdated.addListener(onLoad)
   signal.addEventListener('abort', () => {
+    chrome.windows.onFocusChanged.removeListener(focus)
     chrome.tabs.onActivated.removeListener(onSwitch)
     chrome.tabs.onUpdated.removeListener(onLoad)
   })
   const [frame] = await chrome.scripting.executeScript({
-    target: { tabId, ...(previous && { documentIds: [previous.documentId] }) },
+    target: { tabId, documentIds: [selected.documentId] },
     files: ['content.js'],
   })
   signal.throwIfAborted()
-  if (!frame?.documentId || frame.frameId !== 0) throw new Rejection('Missing Play document')
+  if (frame?.documentId !== selected.documentId || frame.frameId !== 0) throw new Rejection('Missing Play document')
   const documentId = frame.documentId
   const port = chrome.tabs.connect(tabId, { documentId, name: 'pilot:' + run })
   let sequence = 0
@@ -84,6 +143,8 @@ export async function connect(
     if (!signal.aborted) interrupt('Play disconnected. Restart analysis.')
   })
   port.onMessage.addListener((reply) => {
+    if (reply?.id === sequence && reply?.obstructed)
+      return fail?.(new Interrupted(String(reply.error)))
     if (reply?.manual === true) return interrupt('Page interaction detected.')
     const p = reply?.page
     if (
@@ -111,6 +172,11 @@ export async function connect(
     if (tab.tabId !== tabId || tab.windowId !== windowId) throw new Interrupted('Tab changed')
   }
   async function send(msg: Request): Promise<Snapshot> {
+    if (msg.kind === 'place') {
+      await checkWorker()
+      if (!(await chrome.windows.get(windowId)).focused)
+        throw new Interrupted('Focus the Play window and resume.')
+    }
     await guard()
     signal.throwIfAborted()
     if (pending) throw Error('Overlapping page command')
@@ -133,15 +199,15 @@ export async function connect(
     binding: { tabId, windowId, documentId, puzzle },
     send,
     async capture(before) {
-      await delay(Math.max(0, lastCapture + 540 - performance.now()), signal)
+      await delay(captureWait(lastCapture, performance.now()), signal)
       const page = await send({ kind: 'read' })
       if (page.puzzle !== before.puzzle || page.revision !== before.revision || page.busy)
         throw new Interrupted('Puzzle changed before capture.')
       if (page.layout !== before.layout || page.dialog !== before.dialog) return null
       signal.throwIfAborted()
       lastCapture = performance.now()
-      const data = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' }).catch(() => {
-        throw new Rejection('Click the PuzzlePilot toolbar icon on Play to allow capture.')
+      const data = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' }).catch((error) => {
+        throw captureError(error)
       })
       const elapsed = performance.now() - lastCapture
       await guard()

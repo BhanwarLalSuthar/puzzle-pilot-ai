@@ -14,7 +14,7 @@
 :root[data-theme=Light] { color-scheme:light }
 :root[data-theme=Dark] { color-scheme:dark }
 body,fieldset,p { margin:0 }
-main { padding:clamp(14px,5vw,24px); max-width:510px; margin:auto }
+main { padding:clamp(14px,4vw,20px); max-width:510px; margin:auto }
 header,.line,.site,.controls,.details,button,.speeds,.settings,.line span { display:flex; align-items:center; gap:8px }
 header strong { font-size:19px; letter-spacing:-.8px; margin-right:auto }
 small,footer,p,.site { color:var(--muted); line-height:1.45 }
@@ -25,38 +25,55 @@ button,select { color:inherit; background:var(--card); border:1px solid var(--li
 svg { width:17px; height:17px }
 button:hover:enabled { border-color:var(--accent) }
 button:disabled,select:disabled { cursor:default }
-button:disabled:not(.speeds button) { opacity:.58 }
+button:disabled:not(.speeds button) { color:var(--muted); background:var(--track) }
 .icon { min-height:34px; padding:7px; background:transparent; border:0 }
-.site { margin:21px 0 10px; font-size:13px; font-weight:600 }
+.site { margin:14px 0 8px; font-size:13px; font-weight:600 }
 .site svg { color:var(--accent) }
-.display { padding:16px; border:1px solid var(--line); background:var(--card); border-radius:18px }
+.display { padding:12px; border:1px solid var(--line); background:var(--card); border-radius:20px }
 .line { justify-content:space-between; font-size:15px }
 .line span { font-weight:650; color:var(--accent) }
-progress { width:100%; height:6px; margin:12px 0 16px; display:block; border:0 }
+progress { width:100%; height:6px; margin:9px 0 12px; display:block; border:0 }
 progress::-webkit-progress-bar { background:var(--track); border-radius:5px }
 progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
-.summary { justify-content:flex-start; gap:15px }
-.summary b { text-transform:capitalize; color:var(--accent) }
+.summary { justify-content:flex-start; gap:12px }
+.summary b { display:block; color:var(--accent) }
 .summary p { margin:3px 0; font-size:13px; overflow-wrap:anywhere }
-.scan,.preview { background:var(--track); color:var(--accent); border-radius:9px; width:clamp(82px,26vw,115px); aspect-ratio:1; flex:none; display:grid; overflow:hidden }
-.scan { place-items:center }
-.scan svg { width:36px; height:36px; stroke-width:1.5 }
+.scan,.preview { background:var(--track); color:var(--accent); border-radius:7px; width:clamp(82px,26vw,115px); aspect-ratio:1; flex:none; display:grid; overflow:hidden }
+.scan { place-items:center; width:40px }
+.scan svg { width:22px; height:22px; stroke-width:1.5 }
 .preview { gap:1px; grid-auto-rows:1fr; background:#514c64; border:1px solid #514c64 }
 .preview span { justify-content:center; position:relative; font-size:10px; color:#282436 }
 .preview svg { position:absolute; width:81%; height:81%; fill:currentColor }
 .next { box-shadow:inset 0 0 0 2px #4324cc }
 label,legend { display:block; font-size:13px; font-weight:650; padding:0 }
-label,fieldset { margin:17px 0 0; flex:1 }
+label,fieldset { margin:13px 0 0; flex:1 }
 select { display:block; margin-top:7px; width:100%; font-size:14px }
 fieldset { border:0; padding:0 }
 .speeds { background:var(--track); padding:4px; border-radius:12px; gap:3px; margin-top:7px }
 .speeds button { flex:1; min-height:32px; border:0; border-radius:8px; background:transparent; font-size:13px }
 .speeds [aria-pressed=true] { color:var(--accent); background:var(--card); box-shadow:0 1px 4px #26203b1a }
-.controls { margin-top:20px }
-.controls button,.wide { flex:1; min-height:44px }
+.controls { margin-top:15px }
+.controls button,.wide { flex:1; min-height:41px }
 .primary { color:white; background:#6141c9; border:0 }
 .primary:hover:enabled { background:#5030ba }
 .wide { width:100%; margin-top:8px; background:transparent }
 .details { cursor:pointer; color:var(--muted); margin-bottom:8px }
 input { accent-color:var(--accent); margin:0; width:16px; height:16px }
-footer { margin-top:18px; border-top:1px solid var(--line); padding-top:12px }
+footer { margin-top:12px; border-top:1px solid var(--line); padding-top:12px }
+.site small { margin-left:auto }
+.settings { align-items:end }
+.settings label { min-width:0 }
+.site svg { flex:none }
+.warning { border-color:light-dark(#bf8c49,#ae8955) }
+.warning .summary b { color:light-dark(#88470a,#ffd08c) }
+.retry { font-size:13px; margin-top:8px; min-height:34px }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+.speeds button { padding:0 6px }
+.summary b::first-letter { text-transform:uppercase }
+@media (max-width:340px) {
+  header { gap:5px }
+  header strong { font-size:17px }
+  .line { font-size:14px }
+  .site { gap:5px }
+  select { padding:0 7px }
+}

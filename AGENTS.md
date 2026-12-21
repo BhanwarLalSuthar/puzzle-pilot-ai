@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 10A (local Chrome agent) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 10B (Chrome agent reliability and recovery) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -71,7 +71,9 @@ Phase 9B adds [visual state recognition](docs/phase9b.md). Pass only pixels and 
 
 Phase 9C adds the [screenshot solve service](docs/phase9c.md) and [local vision API](docs/vision-api.md). Keep image upload and inference in memory. Replay independently before returning complete plans, preserve existing queens, and keep recognition uncertainty distinct from solver failure. Preserve the Phase 9C integration evidence.
 
-Phase 10A adds the [local Chrome agent](docs/phase10a.md). Keep the panel in charge of run lifetime. Bind each action to a checked Play document, session, revision and fresh visual state. Use a single masked decision for live policies and replay-verified plans for search. Never retry an uncertain toggle. Keep the extension ID aligned with the vision origin restriction and Playwright confined to tests. Preserve matched evidence. Stop before Phase 10B.
+Phase 10A adds the [local Chrome agent](docs/phase10a.md). Keep the panel in charge of run lifetime. Bind each action to a checked Play document, session, revision and fresh visual state. Use a single masked decision for live policies and replay-verified plans for search. Never retry an uncertain toggle. Keep the extension ID aligned with the vision origin restriction and Playwright confined to tests. Preserve matched evidence.
+
+Phase 10B adds [agent reliability and recovery](docs/phase10b.md). Keep toolbar activation distinct from verified capture. Never probe capture for status. Bind each run to one document and worker generation, require explicit resumption, and finish read-only reconciliation before another run. Limit retries to observations. Preserve the five-layout verification and failure evidence. Use disposable Chrome profiles. Stop before Phase 10C.
 
 ## Hardware and resource limits
 
@@ -93,7 +95,7 @@ Phase 10A adds the [local Chrome agent](docs/phase10a.md). Keep the panel in cha
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
 8. Local Regional Queens application (8A), Playwright automation confined to it (8B), trained browser policies (8C), interactive AI Lab (8D), and reliability verification (8E).
 9. Computer vision using OpenCV, single-board localization and geometry (9A), followed by pixel-only state recognition (9B) and screenshot solving (9C).
-10. Local Chrome agent (10A). FastAPI and Next.js dashboard work remains planned.
+10. Local Chrome agent (10A), reliability and recovery (10B). FastAPI and Next.js dashboard work remains planned.
 11. Benchmarking, deployment, and documentation.
 
 ## Engineering standards

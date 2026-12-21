@@ -1,5 +1,10 @@
 import {
   active,
+  CaptureDenied,
+  transient,
+  type Capture,
+  type Page,
+  type Service,
   allowed,
   cssPoint,
   expected,
@@ -13,9 +18,9 @@ import {
   type Options,
   type Position,
   type State,
-} from './core'
-import { connect, delay, reconcile, type Adapter, type Binding, type Snapshot } from './adapter'
-import { analyze, capabilities, ServiceError } from './api'
+} from './core.ts'
+import { connect, delay, reconcile, type Adapter, type Binding, type Snapshot } from './adapter.ts'
+import { analyze, capabilities, ServiceError } from './api.ts'
 
 const now = () => performance.now()
 function measurements() {
@@ -24,12 +29,16 @@ function measurements() {
     recognition: [] as number[],
     inference: [] as number[],
     planning: [] as number[],
+    dispatch: [] as number[],
+    modelAccess: [] as number[],
+    api: [] as number[],
     interaction: [] as number[],
     verification: [] as number[],
     actions: [] as number[],
     verified: 0,
     total: 0,
     recaptures: 0,
+    rejections: [] as string[],
   }
 }
 export type Report = {
@@ -41,6 +50,10 @@ export type Report = {
   target?: number
   probability?: number
   mismatch?: boolean
+  recognitionRejected?: boolean
+  interruption?: 'service' | 'capture'
+  page?: Page
+  mode?: Mode
 }
 export const initial: Report = {
   run: '',
@@ -57,12 +70,18 @@ export class Agent {
   report = initial
   private binding?: Binding
   private controller?: AbortController
-  private acknowledgment?: Promise<void>
+  private draining = Promise.resolve()
   private publish: (report: Report) => void
-  private availability: (modes: Mode[]) => void
-  constructor(publish: (report: Report) => void, availability: (modes: Mode[]) => void) {
+  private service: (value: Service) => void
+  private capture: (page: Page, value: Capture) => void
+  constructor(
+    publish: (report: Report) => void,
+    service: (value: Service) => void,
+    capture: (page: Page, value: Capture) => void,
+  ) {
     this.publish = publish
-    this.availability = availability
+    this.service = service
+    this.capture = capture
   }
 
   private move(state: State, message: string, changes: Partial<Report> = {}) {
@@ -83,10 +102,11 @@ export class Agent {
           USER_CONTROL: 'You have control. All placements stay in place.',
           STOPPED: 'Agent stopped.',
         }[state],
+      { target: undefined, probability: undefined },
     )
   }
 
-  async start(options: Options, resume = false) {
+  async start(options: Options, selected: Page, resume = false) {
     if (active(this.report.state) || (resume && this.report.state !== 'PAUSED')) return
     const previous = resume ? this.binding : undefined
     if (!resume) this.binding = undefined
@@ -95,9 +115,16 @@ export class Agent {
     const run = crypto.randomUUID()
     const metrics = measurements()
     const start = now()
-    this.move('CHECKING_PAGE', 'Checking local Play…', { ...initial, run, metrics })
+    const drained = this.draining
+    let release!: () => void
+    this.draining = new Promise<void>((resolve) => { release = resolve })
+    this.move('CHECKING_PAGE', 'Checking local Play…', {
+      ...initial, run, metrics, page: selected, mode: options.mode,
+      recognitionRejected: false, interruption: undefined,
+      board: resume ? this.report.board : undefined,
+    })
     try {
-      await this.acknowledgment
+      await drained
       signal.throwIfAborted()
       await navigator.locks.request('puzzlepilot-agent', { ifAvailable: true }, async (lock) => {
         if (!lock) throw new Rejection('Another run is active. Wait for it to stop.')
@@ -107,6 +134,7 @@ export class Agent {
           (reason) => {
             if (!signal.aborted) this.cancel('PAUSED', reason)
           },
+          selected,
           previous,
         )
         signal.throwIfAborted()
@@ -114,20 +142,27 @@ export class Agent {
         this.move('CHECKING_CONNECTION', 'Checking vision service…')
         const available = await capabilities(options.port, signal)
         signal.throwIfAborted()
-        this.availability(available)
-        if (!available.includes(options.mode)) throw new Rejection('Model unavailable.')
+        this.service(available)
+        if (!available.modes.includes(options.mode)) throw new Rejection('Model unavailable.')
         await this.play(adapter, options, signal, metrics)
       })
     } catch (error) {
       if (signal.aborted) return
-      if (error instanceof ServiceError) this.availability([])
+      if (error instanceof ServiceError) this.service(error.service)
+      if (error instanceof CaptureDenied) this.capture(selected, 'denied')
+      const paused = error instanceof Interrupted || error instanceof ServiceError
       this.move(
-        error instanceof Interrupted ? 'PAUSED' : error instanceof Rejection ? 'REJECTED' : 'ERROR',
+        paused ? 'PAUSED' : error instanceof Rejection ? 'REJECTED' : 'ERROR',
         error instanceof Error ? error.message : String(error),
-        { mismatch: error instanceof Mismatch },
+        {
+          mismatch: error instanceof Mismatch, target: undefined, probability: undefined,
+          interruption: error instanceof ServiceError ? 'service'
+            : error instanceof CaptureDenied ? 'capture' : undefined,
+        },
       )
     } finally {
       controller.abort()
+      release()
       metrics.total = now() - start
       if (this.report.run === run) this.publish({ ...this.report })
     }
@@ -139,6 +174,7 @@ export class Agent {
     signal: AbortSignal,
     metrics: ReturnType<typeof measurements>,
   ) {
+    const run = this.report.run
     const live = mode !== 'classical' && !mode.endsWith('hybrid')
     let plan: number[] | undefined
     let predicted: Position | undefined
@@ -163,32 +199,45 @@ export class Agent {
       while (page.busy || page.revision === after) {
         if (now() > deadline)
           throw new Mismatch('No confirmed placement. Check Play before restarting.')
-        await delay(65)
+        await delay(65, signal)
         page = await read()
       }
       if (after !== undefined && page.revision !== after + 1)
         throw new Mismatch('Unexpected revision')
       return page
     }
+    const retry = (message: string) => {
+      signal.throwIfAborted()
+      if (metrics.recaptures >= 3) throw new Interrupted(message)
+      metrics.recaptures++
+      this.move('CAPTURING', 'Scanning again (' + metrics.recaptures + '/3)…', {
+        target: undefined, probability: undefined,
+      })
+    }
     let page = await settle()
     if (!page.solved) await send({ kind: 'queen', before: page })
     revision = page.revision
+    signal.throwIfAborted()
+    this.move('CAPTURING', 'Observing local Play…')
     for (;;) {
       signal.throwIfAborted()
-      this.move('CAPTURING', 'Observing local Play…')
       page = await settle()
       if (page.revision !== revision) throw new Interrupted('Unexpected puzzle update.')
       if (page.dialog) {
         await send({ kind: 'close', before: page })
-        await delay(100)
+        await delay(100, signal)
         page = await settle()
         if (!page.solved || page.dialog || page.revision !== revision)
           throw new Mismatch('Check completion dialog.')
       }
       let capture = await adapter.capture(page)
-      if (capture) metrics.capture.push(capture.elapsed)
+      signal.throwIfAborted()
+      if (capture) {
+        metrics.capture.push(capture.elapsed)
+        this.capture(adapter.binding, 'verified')
+      }
       if (!capture || !(await stable(page))) {
-        if (++metrics.recaptures > 3) throw new Interrupted('Wait for the layout to settle.')
+        retry('Layout changed repeatedly. Let Play settle and resume.')
         continue
       }
       signal.throwIfAborted()
@@ -196,17 +245,31 @@ export class Agent {
       const op = page.solved || plan ? 'observe' : live ? 'step' : 'solve'
       if (op === 'step') this.move('DECIDING', 'Recognizing and selecting one move…')
       if (op === 'solve') this.move('PLANNING', 'Recognizing and checking the plan…')
-      const v = await analyze(port, signal, capture.png, op, mode, metrics.verified)
+      const requestStart = now()
+      const response = analyze(port, signal, capture.png, op, mode, metrics.verified)
       capture = null
+      const v = await response
+      metrics.api.push(now() - requestStart)
+      if (v.timings_ms.model_load) metrics.modelAccess.push(v.timings_ms.model_load)
       signal.throwIfAborted()
       metrics.recognition.push(v.timings_ms.recognition)
       if (v.timings_ms.inference) metrics.inference.push(v.timings_ms.inference)
       if (op === 'solve') metrics.planning.push(v.timings_ms.search)
       if (!(await stable(page))) {
-        if (++metrics.recaptures > 3) throw new Interrupted('Layout changed repeatedly.')
+        retry('Layout changed repeatedly. Let Play settle and resume.')
         continue
       }
       signal.throwIfAborted()
+      if (v.recognition_status !== 'RECOGNIZED') {
+        metrics.rejections.push(v.recognition_status)
+        const reason = v.recognition_status.replaceAll('_', ' ').toLowerCase() +
+          '. Uncover the whole board, adjust zoom and resume.'
+        if (transient(v.recognition_status) && metrics.recaptures < 3) {
+          retry(reason)
+          continue
+        }
+        return this.move('PAUSED', reason, { recognitionRejected: true })
+      }
       const board = position(v)
       if (predicted) verify(predicted, board)
       if (page.solved !== (v.initial_board_status === 'SOLVED'))
@@ -253,7 +316,7 @@ export class Agent {
       await delay(speeds[speed], signal)
       signal.throwIfAborted()
       if (!(await stable(page))) {
-        if (++metrics.recaptures > 3) throw new Interrupted('Layout changed repeatedly.')
+        retry('Layout changed repeatedly. Let Play settle and resume.')
         continue
       }
       signal.throwIfAborted()
@@ -263,22 +326,22 @@ export class Agent {
       try {
         await send({ kind: 'place', before: page, target })
         signal.throwIfAborted()
+        metrics.dispatch.push(now() - click)
         metrics.actions.push(action)
         this.move('VERIFYING', 'Waiting for Play to confirm…')
         updated = await settle(revision)
       } catch (error) {
         if (signal.aborted) {
-          const run = this.report.run
-          this.acknowledgment = reconcile(adapter.binding, page.revision, target)
-            .catch(() => false)
-            .then((ok) => {
-              if (this.report.run !== run) return
-              this.report = {
-                ...this.report,
-                message: ok ? 'Play accepted the last move.' : 'Check the last move in Play.',
-              }
-              this.publish(this.report)
-            })
+          // Keep the lock while inspecting the one in-flight toggle. No second dispatch.
+          const accepted = await reconcile(adapter.binding, page.revision, target).catch(() => false)
+          if (this.report.run === run) {
+            this.report = {
+              ...this.report,
+              message: this.report.message + (accepted
+                ? ' Play accepted the last move.' : ' Check the last move in Play.'),
+            }
+            this.publish(this.report)
+          }
         }
         throw error
       }
@@ -290,6 +353,8 @@ export class Agent {
       plan?.shift()
       // Let Play finish its symbol animation before sampling the next frame.
       await delay(215, signal)
+      signal.throwIfAborted()
+      this.move('CAPTURING', 'Verifying the last move…')
     }
   }
 }

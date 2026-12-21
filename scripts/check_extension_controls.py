@@ -15,6 +15,12 @@ def check(panel):
 
     def fresh():
         load(page, 5, 49)
+        # Chrome can finish loading before React has mounted the board.
+        for _ in range(50):
+            if panel.js("document.body.innerText.includes('Local Play')"):
+                return
+            pause(100)
+        raise TimeoutError("The panel did not recognize the new Play document")
 
     def start():
         panel.click("Restart analysis" if panel.report()["state"] == "PAUSED" else "Start Agent")
@@ -139,12 +145,13 @@ def check(panel):
    const response=await realFetch(...args);
    if(!String(args[0]).includes('/solve?'))return response;
    const v=await response.json();
-   v.cells[v.placements[0].action].center=[1,1];
+   if(v.placements?.length) v.cells[v.placements[0].action].center=[1,1];
    return Response.json(v)
  };true""")
     panel.click("Fast")
     start()
-    bad = panel.wait("REJECTED")
+    bad = panel.wait("REJECTED", "PAUSED")
+    assert bad["state"] == "REJECTED", bad
     assert revision() == 0 and "target" in bad["message"]
     record("incorrect_geometry", bad["message"])
     panel.js("""window.fetch=async (...args)=>{
@@ -164,10 +171,11 @@ def check(panel):
    return realFetch(...args)
  };true""")
     start()
-    panel.wait("ERROR")
+    panel.wait("PAUSED")
     assert revision() == 0
     record("backend_disconnection_injected")
     panel.js("window.fetch=realFetch;true")
+    panel.click("Reconnect")
     for _ in range(80):
         if panel.js("!!document.querySelector('.online')"):
             break
