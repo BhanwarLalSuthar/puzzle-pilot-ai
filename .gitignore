@@ -51,6 +51,7 @@ Desktop.ini
 !.vscode/
 !.vscode/settings.json
 artifacts/puzzlepilot_rl_p2/
+extension/public/models/
 
 # Local web development and browser checks
 web/node_modules/

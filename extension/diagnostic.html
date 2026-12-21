@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PuzzlePilot · Native inference</title>
+  <script type="module" src="/src/native/diagnostic.ts"></script>
+</head>
+<body>
+  <main>
+    <header><img src="/pilot.svg" alt="" width="36"> PuzzlePilot <small>Experimental</small></header>
+    <h1>Browser inference</h1>
+    <p>Structured sample boards · WASM CPU · No screenshots or clicks</p>
+    <form>
+      <label>Frozen actor <select id="actor"><option>V2-D</option><option>RL-P2</option></select></label>
+      <label>Board <select id="size"></select></label>
+      <button>Run prediction</button>
+    </form>
+    <section>
+      <div id="board" aria-label="Sample board"></div>
+      <article aria-live="polite">
+        <h2>Top legal actions</h2>
+        <p id="summary">Run a prediction to load the selected actor.</p>
+        <ol></ol>
+        <p id="time"></p>
+      </article>
+    </section>
+    <footer>Numbers mark the top moves. Percentages are action probabilities. Coordinates start at one.</footer>
+  </main>
+</body>
+</html>

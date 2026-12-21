@@ -944,3 +944,17 @@ service supports recognition alone, one masked decision, and complete plans.
 Each placement requires a fresh visual check before another command.
 The [matched benchmark](phase10a.md) uses Playwright only as a test harness
 and independently scores the rendered board.
+
+## Browser-native actor diagnostic (Phase 10C)
+
+The [experimental page](phase10c.md) owns a dedicated module worker. It accepts
+structured regions and placed queens only. The TypeScript board checks connectivity
+and legality, then emits contiguous schema 1 channels. A resident CPU WASM session
+maps those features to FP32 logits. Legal-only postprocessing supplies probabilities,
+entropy and ranked actions. Only the selected actor loads on demand. Session
+release allows a later reload and closing the page ends the worker.
+
+The build copies private exports from `extension/public/models`. Python separately
+produces reference observations and scores recorded predictions. The toolbar,
+production panel and Play adapter have no dependency on the diagnostic. Their
+existing vision, search, backend, revision and [focus checks](phase10b.md) remain.

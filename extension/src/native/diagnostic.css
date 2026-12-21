@@ -1,0 +1,21 @@
+body { margin: 0; font: 16px/1.5 'DM Sans Variable', sans-serif; background: #f4f7f5; color: #172d32 }
+main { max-width: 780px; margin: 6vh auto; padding: 0 5vw }
+header, form, section { display: flex; align-items: center; gap: 18px; flex-wrap: wrap }
+header { gap: 10px; font-size: 19px; font-weight: 750 }
+small { font-size: 12px; padding: 4px 10px; background: #daeee4; color: #11644d; border-radius: 24px }
+h1 { font-size: clamp(32px,5vw,48px); letter-spacing: -.045em; margin: 32px 0 0 }
+h2 { font-size: 23px; margin: 0 }
+p, footer { margin: 6px 0; color: #51656b }
+form { margin: 26px 0; align-items: end }
+label { display: grid; gap: 6px; font-size: 14px; font-weight: 600 }
+button, select { border: 1px solid #cadad4; background: white; color: inherit; font: inherit; border-radius: 9px; padding: 10px 16px; height: 46px; min-width: 128px }
+button { cursor: pointer; background: #0a6456; color: white; font-weight: 650 }
+button:disabled { opacity: .65 }
+section { background: white; padding: 5%; gap: 32px; border: 1px solid #dfe7e4; border-radius: 20px }
+article { flex: 1 1 260px }
+#board { width: min(100%,320px); display: grid; gap: 2px; border-radius: 10px; overflow: hidden }
+span, b { display: grid; place-items: center; aspect-ratio: 1 }
+span { font-size: clamp(18px,5vw,28px) }
+b { width: 74%; background: #173537; color: white; border-radius: 50%; font-size: 16px }
+li { padding: 8px 0; border-bottom: 1px solid #e9efec; font-weight: 600 }
+footer, #time { margin-top: 18px; font-size: 14px }

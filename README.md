@@ -107,6 +107,24 @@ The panel captures the visible tab and verifies placements through the local vis
 See [installation and troubleshooting](docs/extension-installation.md) and
 [extension architecture](docs/extension-architecture.md).
 
+### Experimental offline neural diagnostic
+
+With both local inference-v1 packages present, run these commands from the root
+after installing the base environment and extension dependencies.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: onnx==1.24.0 onnxscript==0.7.2 onnxruntime==1.32.0
+.\.venv\Scripts\python.exe scripts/export_browser_models.py
+npm.cmd --prefix extension run build
+```
+
+Load or reload `extension/dist` unpacked. Open
+`chrome-extension://joeoecaplfjmgkmfpopjpfoeloelflhp/diagnostic.html`,
+choose an actor and board, then press **Run prediction**. This page works
+offline with local structured examples. The production agent still uses
+the local Python API. Keep the generated build private because it contains
+both actors. See [Phase 10C](docs/phase10c.md) for reproduction and timings.
+
 ## Run the local browser agent
 
 Start both services using the local launcher above. The agent uses installed Chrome by default.
@@ -532,10 +550,15 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 9C | [Screenshot-to-solution and local vision API](docs/phase9c.md) | Complete, awaiting owner review |
 | 10A | [Autonomous Chrome extension for local Play](docs/phase10a.md) | Complete, awaiting owner review |
 | 10B | [Chrome agent reliability, recovery and usability](docs/phase10b.md) | Complete, awaiting owner review |
+| 10C | [Offline Chrome neural inference feasibility](docs/phase10c.md) | Complete, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 10C](docs/phase10c.md) matched PyTorch features, masks, greedy actions
+and ordered top-three rankings in 1,420 Chrome WASM comparisons. The separate
+diagnostic leaves the [10B.1 foreground limitation](docs/phase10b.md#phase-10b1-focus-diagnosis) in place.
 
 [Phase 9C](docs/phase9c.md) reconstructed 100/100 fresh local screenshots
 and verified 556/600 solutions across six solver modes.

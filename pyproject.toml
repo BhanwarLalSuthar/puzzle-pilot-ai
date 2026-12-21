@@ -14,6 +14,7 @@ dependencies = ["numpy", "torch==2.11.0", "gymnasium==1.4.0", "fastapi==0.168.3"
 dev = ["pytest", "ruff", "httpx==0.29.0"]
 browser = ["playwright==1.66.1"]
 vision = ["opencv-python==5.0.0.93"]
+browser-export = ["onnx==1.24.0", "onnxscript==0.7.2", "onnxruntime==1.32.0"]
 
 [tool.setuptools.package-data]
 "puzzle_pilot.api" = ["excluded.txt"]
