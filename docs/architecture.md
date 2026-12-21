@@ -934,3 +934,13 @@ limits upload bytes in the stream, admits a single vision request against
 existing Lab capacity, and processes the image in a worker thread outside the
 Play session lock. See the [API contract](vision-api.md) and the
 [integration evidence](phase9c.md).
+
+## Autonomous Chrome agent (Phase 10A)
+
+The [extension](extension-architecture.md) keeps run state and cancellation
+in a Chrome side panel. A document-bound content script guards native Play
+controls. Geometry comes from the current screenshot. The existing solve
+service supports recognition alone, one masked decision, and complete plans.
+Each placement requires a fresh visual check before another command.
+The [matched benchmark](phase10a.md) uses Playwright only as a test harness
+and independently scores the rendered board.

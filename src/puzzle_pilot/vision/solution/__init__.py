@@ -30,9 +30,13 @@ class SolveOptions:
     overlay: Overlay = Overlay.NONE
     numbered: bool = True
 
-    def validate(self, solver: str) -> None:
+    def validate(self, solver: str, operation: str = "solve") -> None:
         if solver not in MODES:
             raise ValueError("Choose a supported solver.")
+        if operation not in {"solve", "observe", "step"}:
+            raise ValueError("Unknown vision operation.")
+        if operation == "step" and solver not in {"supervised-greedy", "rl-greedy", "rl-sampled"}:
+            raise ValueError("Step requires a live neural policy.")
         if self.device not in ("cpu", "cuda") or (
             self.device == "cuda" and not torch.cuda.is_available()
         ):
@@ -155,7 +159,9 @@ class ScreenshotSolver:
                 solver, 42 if seed is None else seed, 1.0 if temperature is None else temperature
             )
 
-    def _solve(self, board: PuzzleBoard, result: ScreenshotSolutionResult) -> tuple[int, ...]:
+    def _solve(
+        self, board: PuzzleBoard, result: ScreenshotSolutionResult, single: bool
+    ) -> tuple[int, ...]:
         mode = result.solver
         actor = None
         if mode == "classical":
@@ -177,9 +183,20 @@ class ScreenshotSolver:
             config = policy.config
         if config is None:
             actions = []
-            for action, _, timing in live_steps(board, policy):
+            for action, ranking, timing in live_steps(board, policy):
                 actions.append(action)
                 result.timings_ms["inference"] += timing.inference_ms
+                if single:
+                    probability = next(c.probability for c in ranking if c.action == action)
+                    result.statistics = dict(
+                        evaluations=1, forward_calls=1, probability=probability
+                    )
+                    result.solver_status = "ACTION_SELECTED"
+                    row, col = divmod(action, board.size)
+                    result.placements = (
+                        Placement(1, action, row, col, result.cells[action].center),
+                    )
+                    return ()
             result.statistics = dict(evaluations=len(actions), forward_calls=len(actions))
             result.solver_status = Status.SOLVED if board.is_solved() else "NEURAL_DEAD_END"
             return tuple(actions)
@@ -199,9 +216,10 @@ class ScreenshotSolver:
         options: SolveOptions = SolveOptions(),
         *,
         media_type: str | None = None,
+        operation: str = "solve",
     ) -> ScreenshotSolutionResult:
-        """Recognize and solve encoded screenshot bytes without browser or server state."""
-        options.validate(solver)
+        """Observe pixels, select one legal action, or verify a full plan."""
+        options.validate(solver, operation)
         start = perf_counter()
         pixels = decode_image(image, media_type)
         decoded = perf_counter()
@@ -247,16 +265,21 @@ class ScreenshotSolver:
             solve_start = perf_counter()
             result.timings_ms["board_setup"] = (solve_start - recognized) * 1000
             actions = ()
+            if operation == "observe":
+                result.overall_status = "OBSERVED"
+                result.timings_ms["total"] = (perf_counter() - start) * 1000
+                return result
             if board.status == GameStatus.SOLVED:
                 result.solver_status = "ALREADY_SOLVED"
             elif board.status == GameStatus.DEAD_END:
                 result.solver_status = "OBSERVABLE_DEAD_END"
             else:
-                actions = self._solve(board, result)
+                actions = self._solve(board, result, operation == "step")
             verify_start = perf_counter()
             result.timings_ms["solver"] = (verify_start - solve_start) * 1000
-            result.overall_status = "SOLVER_FAILED"
-            if result.solver_status in {Status.SOLVED, "ALREADY_SOLVED"}:
+            if result.solver_status == "ACTION_SELECTED":
+                result.overall_status = "ACTION_SELECTED"
+            elif result.solver_status in {Status.SOLVED, "ALREADY_SOLVED"}:
                 try:
                     result.placements, result.final_queens = verify_solution(obs, actions)
                 except (ValueError, IndexError) as exc:
@@ -266,8 +289,10 @@ class ScreenshotSolver:
                     result.verification_status = "VERIFIED"
                     result.overall_status = "VERIFIED_SOLUTION"
                 result.timings_ms["verification"] = (perf_counter() - verify_start) * 1000
-            elif result.failure_reason is None:
-                result.failure_reason = _FAILURES[result.solver_status]
+            else:
+                result.overall_status = "SOLVER_FAILED"
+                if result.failure_reason is None:
+                    result.failure_reason = _FAILURES[result.solver_status]
         annotation_start = perf_counter()
         result.annotation_png = annotate(
             pixels,

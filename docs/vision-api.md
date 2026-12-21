@@ -99,7 +99,16 @@ lock. Uploads and overlays stay in process memory. The endpoint takes image
 bytes only, sends no images elsewhere and never logs or stores their contents.
 Use the CLI to explicitly write local debug artifacts.
 
-The future extension can send a native screenshot and render a preview from
-geometry and placements without requesting a base64 overlay. Keep the local
-origin restrictions in effect. Extension permissions and any origin changes
-belong to Phase 10A.
+## Phase 10A operations
+
+Capabilities lists `observe`, `step` and `solve`. All three POST routes
+share image validation, admission, models and timing fields. The
+[extension origin](extension-architecture.md) is allowed on vision routes only.
+
+- `/api/v1/vision/observe` accepts only the image. Successful recognition
+  yields `OBSERVED`, `initial_board_status` and no placements.
+- `/api/v1/vision/step?solver=supervised-greedy` also supports `rl-greedy`
+  and `rl-sampled`. Only `ACTION_SELECTED` authorizes a single legal placement.
+  `statistics.probability` describes the selected action under the masked policy.
+  There is no solution guarantee. Terminal and rejected inputs have no action.
+- `/api/v1/vision/solve` retains the complete-plan verification contract above.

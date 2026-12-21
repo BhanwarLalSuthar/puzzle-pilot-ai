@@ -85,6 +85,25 @@ npm.cmd --prefix web test
 npm.cmd --prefix web run build
 ```
 
+## Play with the Chrome extension
+
+The [Phase 10A agent](docs/phase10a.md) plays in your existing Chrome tab.
+Start the [local app](#play-regional-queens-locally) with OpenCV installed.
+In another PowerShell terminal at the repository root, run
+
+```powershell
+cd extension
+npm.cmd ci
+npm.cmd run build
+```
+
+Load `extension/dist` unpacked in Developer mode at `chrome://extensions`.
+Pin PuzzlePilot, open local Play, click the toolbar icon and choose **Start Agent**.
+Fast Solve is the default. The other five modes need the frozen exports.
+The panel captures the visible tab and verifies placements through the local vision API.
+See [installation and troubleshooting](docs/extension-installation.md) and
+[extension architecture](docs/extension-architecture.md).
+
 ## Run the local browser agent
 
 Start both services using the local launcher above. The agent uses installed Chrome by default.
@@ -508,7 +527,7 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 9A | [Screenshot dataset and board geometry](docs/phase9a.md) | Complete, awaiting owner review |
 | 9B | [Pixel-only visual state recognition](docs/phase9b.md) | Complete, awaiting owner review |
 | 9C | [Screenshot-to-solution and local vision API](docs/phase9c.md) | Complete, awaiting owner review |
-| 10A | Chrome extension for local screenshot integration | Planned |
+| 10A | [Autonomous Chrome extension for local Play](docs/phase10a.md) | Complete, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 

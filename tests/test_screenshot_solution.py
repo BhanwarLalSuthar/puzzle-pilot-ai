@@ -226,3 +226,52 @@ def test_seeded_sampling_does_not_change_weights(board_image):
     assert first.model.name == "RL-P2" and first.sampling_seed == 81
     assert model_fingerprint(actor.model) == before
     assert {f: sha256_file(f) for f in files} == files
+
+
+def test_extension_origin_and_observation(board_image, monkeypatch):
+    from puzzle_pilot.api.app import EXTENSION
+    from puzzle_pilot.vision import solution
+
+    monkeypatch.setattr(solution, "search", Mock(side_effect=AssertionError))
+    headers = {**HEADER, "origin": EXTENSION}
+    data = encode(board_image[0])
+    with TestClient(app) as client:
+        assert client.get("/api/health", headers=headers).status_code == 403
+        assert client.get("/api/v1/vision/capabilities", headers=headers).json()["operations"] == [
+            "observe",
+            "step",
+            "solve",
+        ]
+        path = "/api/v1/vision/observe"
+        other = {**headers, "origin": EXTENSION + "x"}
+        assert client.post(path, content=data, headers=other).status_code == 403
+        obs = client.post(path, content=data, headers=headers).json()
+        assert obs["overall_status"] == "OBSERVED"
+        assert obs["existing_queens"] == [[1, 2]] and obs["notes"] == [[2, 1]]
+        assert obs["solver_status"] == "NOT_RUN" and obs["placements"] == []
+        for url in (
+            path + "?solver=classical",
+            "/api/v1/vision/step",
+            "/api/v1/vision/step?solver=rl-hybrid",
+        ):
+            assert client.post(url, content=data, headers=headers).status_code == 422
+
+
+@pytest.mark.parametrize("mode", ["supervised-greedy", "rl-greedy", "rl-sampled"])
+def test_step_never_searches_or_plans(board_image, monkeypatch, mode):
+    from puzzle_pilot.vision import solution
+
+    folder, _ = EXPORTS["V2-D" if mode.startswith("supervised") else "RL-P2"]
+    if not (ROOT / "artifacts" / folder).is_dir():
+        pytest.skip("Requires the corresponding frozen actor")
+    monkeypatch.setattr(solution, "search", Mock(side_effect=AssertionError))
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/v1/vision/step?solver={mode}", content=encode(board_image[0]), headers=HEADER
+        )
+        result = response.json()
+        assert result["overall_status"] == "ACTION_SELECTED" and not result["final_queens"]
+        assert result["statistics"]["forward_calls"] == len(result["placements"]) == 1
+        assert 0 <= result["statistics"]["probability"] <= 1
+        action = result["placements"][0]["action"]
+        assert recognize(board_image[0]).to_board().get_action_mask()[action]

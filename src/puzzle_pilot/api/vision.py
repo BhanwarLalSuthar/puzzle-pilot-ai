@@ -70,6 +70,7 @@ def router(work_slots: BoundedSemaphore) -> APIRouter:
             )
         return dict(
             api_version="v1",
+            operations=["observe", "step", "solve"],
             vision_available=enabled,
             image_formats=["image/png", "image/jpeg"],
             board_sizes=list(range(4, 9)),
@@ -85,6 +86,8 @@ def router(work_slots: BoundedSemaphore) -> APIRouter:
             ],
         )
 
+    @api.post("/observe")
+    @api.post("/step")
     @api.post(
         "/solve",
         openapi_extra={
@@ -124,7 +127,10 @@ def router(work_slots: BoundedSemaphore) -> APIRouter:
                     Overlay(settings.overlay),
                     settings.numbered,
                 )
-                options.validate(settings.solver)
+                operation = request.url.path.rsplit("/", 1)[1]
+                options.validate(settings.solver, operation)
+                if operation == "observe" and values:
+                    raise ValueError("Observation takes only an image.")
             except ValidationError:
                 return error("INVALID_OPTIONS", "Invalid vision query options.", 422)
             except ValueError as exc:
@@ -156,7 +162,11 @@ def router(work_slots: BoundedSemaphore) -> APIRouter:
             def process() -> JSONResponse:
                 try:
                     result = solve_image(
-                        bytes(body), settings.solver, options, media_type=media_type
+                        bytes(body),
+                        settings.solver,
+                        options,
+                        media_type=media_type,
+                        operation=operation,
                     )
                 except ImageInputError as exc:
                     return error(exc.code, str(exc), exc.http_status)

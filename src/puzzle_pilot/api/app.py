@@ -20,6 +20,7 @@ from .vision import router as vision_router
 
 WEB_PORT = int(environ.get("PUZZLEPILOT_WEB_PORT", "5173"))
 ORIGINS = [f"http://localhost:{WEB_PORT}", f"http://127.0.0.1:{WEB_PORT}"]
+EXTENSION = "chrome-extension://joeoecaplfjmgkmfpopjpfoeloelflhp"
 logger = getLogger(__name__)
 app = FastAPI(title="PuzzlePilot", docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"])
@@ -36,7 +37,8 @@ PUZZLE = "/api/puzzles/{puzzle_id}"
 @app.middleware("http")
 async def local_only(request: Request, call_next: Callable) -> Response:
     origin = request.headers.get("origin")
-    if origin is not None and origin not in ORIGINS:
+    vision_client = origin == EXTENSION and request.url.path.startswith("/api/v1/vision/")
+    if origin is not None and origin not in ORIGINS and not vision_client:
         return JSONResponse({"detail": "Only the local app origin is allowed."}, status_code=403)
     try:
         response = await call_next(request)

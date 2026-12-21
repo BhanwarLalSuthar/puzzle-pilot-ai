@@ -60,3 +60,5 @@ web/.vite/
 *.tsbuildinfo
 *.tmp
 experiments/phase8a/screenshots/
+extension/node_modules/
+extension/coverage/
