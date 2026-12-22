@@ -10,7 +10,9 @@ export function sampler(seed: number) {
   }
 }
 
-export function policy(logits: Float32Array, mask: ArrayLike<number>, k = 3, draw?: () => number) {
+export function policy(logits: Float32Array, mask: ArrayLike<number>, k = 3, draw?: () => number,
+  temperature = 1) {
+  if (!Number.isFinite(temperature) || temperature <= 0) throw Error('Invalid temperature')
   if (mask.length !== logits.length || !Number.isInteger(k) || k < 0) throw Error('Invalid policy inputs')
   const legal: number[] = []
   const probabilities = new Float64Array(mask.length)
@@ -22,7 +24,7 @@ export function policy(logits: Float32Array, mask: ArrayLike<number>, k = 3, dra
   const greedy = ranked[0] ?? -1
   let sum = 0, entropy = 0
   for (const i of legal) {
-    probabilities[i] = Math.exp(logits[i] - logits[greedy])
+    probabilities[i] = Math.exp((logits[i] - logits[greedy]) / temperature)
     sum += probabilities[i]
   }
   for (const i of legal) {

@@ -64,6 +64,10 @@ export class Board {
     if (!this.occupied.delete(action)) throw Error('No queen to remove')
   }
 
+  queenIds() {
+    return Array.from(this.occupied).sort((a,b)=>a-b)
+  }
+
   legalMask() {
     const n = this.size
     const mask = new Uint8Array(n*n).fill(1)

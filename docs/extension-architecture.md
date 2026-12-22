@@ -37,3 +37,19 @@ The URL allowlist selects local Play only. `adapter.ts` binds the active window,
 5. Click the native button once. Wait for one revision and idle Play, allow animation to settle, then verify the exact oriented regions, prior queens plus the target, and visible notes minus any covered note. Confirmation requires a visually solved board and Play's solved status. Recognition, search failures, legal dead ends and inconsistent states remain distinct. A missing acknowledgment stops execution. Only a new explicit run can authorize another placement.
 
 The DOM supplies control and synchronization checks. No region matrix, board size, queen list, reference solution or puzzle identifier enters vision. The local service receives pixels and solver options only. A visually plausible misrecognition can still pass local consistency checks. A browser tab switch and capture cannot be one atomic transaction, so stale captures are discarded. See [Phase 10A](phase10a.md) and [Phase 10B](phase10b.md) for verification scope.
+
+## Development runtime
+
+The [offline diagnostic](phase10e.md) is a separate extension entry point. Development
+code can import the existing HTTP client or instantiate the native Client. Neither
+runtime retries through the other. The native worker receives a transferred image
+buffer or an observable position. It has no tab adapter. The page can request
+recognition, a single live decision or a replay-verified solve. Every new solve
+uses a request ID. A worker-generation check discards messages after termination.
+The queue releases completed jobs and the page invalidates older renders on Clear
+and Cancel. Session disposal is serialized. Closing the page also ends the worker.
+
+Production integration remains subject to owner review. It would need to bind
+each result to the current capture, document, revision, tab and run, invalidate
+stale plans, and repeat the production hit tests, pixel checks, focus and recovery
+regressions. Offline file replay supplies no evidence about autonomous clicking.

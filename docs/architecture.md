@@ -975,3 +975,21 @@ invalidates stale replies. The page requests preview pixels explicitly. Batch
 checks receive only observations and predictions. Capture, reference labels,
 Python comparisons and evaluation reports live in separate scripts. The
 production toolbar, panel, manifest and backend are unchanged.
+
+## Offline solving and search (Phase 10E)
+
+The [six-mode diagnostic](phase10e.md) extends the same worker. A fresh Board
+owns speculative placements. Classical search checks coverage of every required
+row, column and region, then branches over the smallest unfilled row domain.
+Hybrid modes retain every candidate and sort by globally masked actor rank.
+Different branches choose different columns in the same row, which can never
+converge while placements remain fixed. This makes the Python transposition
+tables redundant for these two MRV algorithms. Live policies take one legal
+action at a time, without lookahead. A separate replay starts from the original
+observation. Only a solved replay exposes placements.
+
+The page dispatches one job at a time from a four-entry queue. Cancelling
+the active ID terminates the worker and discards its sessions. Other queued
+requests survive. Trace storage is local to a request and capped at 256
+decisions. Recognition, admission, search limits and verification are separate
+failure boundaries. A browser solve never invokes the production HTTP client.

@@ -62,7 +62,7 @@ export async function disposeModel(id: ModelId) {
   await (await entry).session.release()
 }
 
-export async function predict(id: ModelId, board: Board, draw?: () => number) {
+export async function predict(id: ModelId, board: Board, draw?: () => number, temperature = 1) {
   const { session } = await loadModel(id)
   const n = board.size
   const start = performance.now()
@@ -78,7 +78,7 @@ export async function predict(id: ModelId, board: Board, draw?: () => number) {
       if (logits.type !== 'float32' || logits.dims.length !== 2 ||
           logits.dims[0] !== 1 || logits.dims[1] !== n*n) throw Error('Unexpected actor output')
       const scores = logits.data as Float32Array
-      const result = policy(scores, mask, 3, draw)
+      const result = policy(scores, mask, 3, draw, temperature)
       const end = performance.now()
       return { ...result, logits: Array.from(scores), features: Array.from(features), mask: Array.from(mask),
         status: board.status(), timing: { forward: after-before, encode: encoded-start,

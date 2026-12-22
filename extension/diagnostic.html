@@ -9,12 +9,16 @@
 <body>
   <main>
     <header><img src="/pilot.svg" alt="" width="36"> PuzzlePilot <small>Experimental</small></header>
-    <h1>Browser inference</h1>
-    <p>Local image recognition and WASM inference · No game actions</p>
+    <h1>Browser solver</h1>
+    <p>Local Play recognition, inference and verified replay · No game actions</p>
     <form>
-      <label>Frozen actor <select id="actor"><option>V2-D</option><option>RL-P2</option></select></label>
       <label>Sample <select id="size"></select></label>
       <label>Or select a Play capture <input type="file" id="capture" accept="image/png,image/jpeg"></label>
+      <label>Solver <select id="solver"></select></label>
+      <label hidden>Seed <input id="seed" type="number" min="0" value="42"></label>
+      <label hidden>Temperature <input id="temperature" type="number" step="any" min="0.1" max="5" value="1"></label>
+      <input type="submit" id="solve" value="Solve locally">
+      <label>Prediction only <select id="actor"><option>V2-D</option><option>RL-P2</option></select></label>
       <button>Run prediction</button>
       <input type="button" id="cancel" value="Cancel" hidden>
       <input type="reset" value="Clear">
@@ -25,14 +29,16 @@
         <h2>Top legal actions</h2>
         <p id="summary">Run a prediction to load the selected actor.</p>
         <ol></ol>
+        <label hidden>Replay <input type="range" id="replay" min="0"></label>
         <p id="time"></p>
+        <details hidden><summary>Decision trace</summary><pre></pre></details>
       </article>
     </section>
     <figure hidden>
       <figcaption>Original capture · Detected frame in blue</figcaption>
       <canvas></canvas>
     </figure>
-    <footer>Numbers mark the top moves. Percentages are action probabilities. Coordinates start at one.</footer>
+    <footer>Numbers show verified placement order or prediction rank. Percentages are action probabilities. Coordinates start at one.</footer>
   </main>
 </body>
 </html>

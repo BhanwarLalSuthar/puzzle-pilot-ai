@@ -40,6 +40,8 @@
 | 10B | [Chrome agent readiness, cancellation, recovery and native verification](phase10b.md) | Complete, awaiting owner review |
 | 10C | [Offline neural inference in a Chrome extension worker](phase10c.md) | Complete, awaiting owner review |
 | 10D | [Pixel-only Play screenshot recognition through offline ONNX prediction](phase10d.md) | Complete, awaiting owner review |
+| 10E | [Browser-native solving, search and verified replay](phase10e.md) | Complete, awaiting owner review |
+| 10F | Production integration with capture and guarded execution | Planned, pending owner review |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |
 

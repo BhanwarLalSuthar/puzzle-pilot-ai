@@ -107,7 +107,7 @@ The panel captures the visible tab and verifies placements through the local vis
 See [installation and troubleshooting](docs/extension-installation.md) and
 [extension architecture](docs/extension-architecture.md).
 
-### Experimental offline neural diagnostic
+### Experimental offline solver and neural diagnostic
 
 With both local inference-v1 packages present, run these commands from the root
 after installing the base environment and extension dependencies.
@@ -129,6 +129,13 @@ shows the frame. Red crosses indicate notes. **Clear** releases the preview
 and returns to samples. The production agent still uses
 the local Python API. Keep the generated build private because it contains
 both actors. See [Phase 10C](docs/phase10c.md) for reproduction and timings.
+
+For a full [offline solve](docs/phase10e.md), choose **Solver** and **Solve locally**.
+Classical works without model exports. Neural modes load the selected packaged
+actor automatically. The separate prediction selector affects **Run prediction**
+only. Inspect the decision trace or scrub **Replay**. Crowns show existing queens
+and numbers show verified additions. A failed policy path has no replay plan.
+Use **Cancel** to interrupt work. No game clicks or network service are involved.
 
 ## Run the local browser agent
 
@@ -557,10 +564,17 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 10B | [Chrome agent reliability, recovery and usability](docs/phase10b.md) | Complete, awaiting owner review |
 | 10C | [Offline Chrome neural inference feasibility](docs/phase10c.md) | Complete, awaiting owner review |
 | 10D | [Offline screenshot recognition and neural prediction](docs/phase10d.md) | Complete, awaiting owner review |
+| 10E | [Offline screenshot solving and verified replay](docs/phase10e.md) | Complete, awaiting owner review |
+| 10F | Production runtime integration | Planned, pending owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 10E](docs/phase10e.md) reconstructed 100/100 fresh local screenshots
+offline. Classical and both hybrid modes verified 100/100 each. V2-D greedy,
+RL-P2 greedy and sampled RL-P2 verified 91, 90 and 84 respectively. All 35
+policy dead ends were retained. Production still uses the local API.
 
 [Phase 10D](docs/phase10d.md) reconstructed 199/200 fresh Play screenshots
 in Chrome. It rejected one ambiguous board and all 40 negatives. The diagnostic

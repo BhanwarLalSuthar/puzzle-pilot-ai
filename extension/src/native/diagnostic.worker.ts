@@ -2,14 +2,50 @@ import { Board, type Position } from './board.ts'
 import { disposeModel, loadModel, predict, type ModelId } from './inference.ts'
 import { decode } from './vision/decode.ts'
 import { recognize, toBoard } from './vision/recognize.ts'
+import { outcome, solve, type Job, type Stage, type Result } from './search.ts'
+
+const actors = {
+  async load(id: ModelId) { return (await loadModel(id)).metadata.sha256 },
+  infer: predict,
+}
+
+type ImageJob = Job & { op:'solveImage'; bytes:ArrayBuffer; preview?:boolean }
+export type SearchImage = Result & { observation?:ReturnType<typeof recognize>; preview?:ImageData }
+
+async function solveImage(request:ImageJob, progress?:(stage:Stage)=>void):Promise<SearchImage> {
+  const start=performance.now()
+  let pixels:ImageData
+  try { pixels=await decode(request.bytes) }
+  catch (error) {
+    const result=outcome(request,'INVALID_INPUT',String(error))
+    result.timing.total=result.timing.decode=performance.now()-start
+    return result
+  }
+  const decoded=performance.now()
+  const observation=recognize(pixels)
+  const result=observation.status==='RECOGNIZED'
+    ? await solve({regions:observation.regions,queens:toBoard(observation).queenIds()},request,actors,false,progress)
+    : outcome(request,'RECOGNITION_REJECTED',observation.reason)
+  result.timing.decode=decoded-start
+  result.timing.recognition=observation.timing.recognition
+  result.timing.total=performance.now()-start
+  return {...result,observation,preview:request.preview ? pixels : undefined}
+}
 
 export type Request =
+  | ImageJob
+  | (Job & {op:'decide'|'solve'; board:Position})
+  | {op:'recognize'; bytes:ArrayBuffer}
   | { op: 'image'; id: ModelId; bytes: ArrayBuffer; preview?: boolean }
   | { op: 'load' | 'dispose'; id: ModelId }
   | { op: 'predict'; id: ModelId; board: Position }
   | { op: 'measure'; id: ModelId; board: Position; warmups: number; repeats: number }
 
-async function run(request: Request) {
+async function run(request: Request, progress?:(stage:Stage)=>void) {
+  if (request.op==='recognize') return recognize(await decode(request.bytes))
+  if (request.op==='solveImage') return solveImage(request,progress)
+  if ('board' in request && 'solver' in request)
+    return solve(request.board,request,actors,request.op==='decide',progress)
   const { id } = request
   switch (request.op) {
     case 'image': {
@@ -51,10 +87,11 @@ async function run(request: Request) {
 
 // Serialize requests so disposal cannot race an in-flight session.run.
 let queue = Promise.resolve()
-self.onmessage = ({ data }: MessageEvent<{ seq: number; request: Request }>) => {
+self.onmessage = ({ data }: MessageEvent<{ seq: number; request: Request; progress:boolean }>) => {
   queue = queue.then(async () => {
     try {
-      const result = await run(data.request)
+      const result = await run(data.request,data.progress ?
+        stage=>self.postMessage({seq:data.seq,stage}) : undefined)
       const preview = result && 'preview' in result && result.preview
       self.postMessage({ seq: data.seq, result }, { transfer: preview ? [preview.data.buffer] : [] })
     } catch (error) {

@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 10D (browser-native screenshot recognition feasibility) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 10E (browser-native solving and search) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -77,7 +77,9 @@ Phase 10B adds [agent reliability and recovery](docs/phase10b.md). Keep toolbar 
 
 Phase 10C adds an [offline neural diagnostic](docs/phase10c.md) for structured boards. Keep it separate from production Play, capture and Python-backed decisions. Use only verified FP32 actors, extension-local WASM and development fixtures. Keep generated weights and evidence ignored. Verify the unpacked build offline and preserve exact schema, mask, terminal and action checks.
 
-Phase 10D adds [offline Play screenshot recognition](docs/phase10d.md) to the diagnostic. Only raster pixels and dimensions enter recognition. Preserve rejection on ambiguous evidence, keep notes separate, and reuse Board. Keep the frozen 50-layout evaluation and 40 negatives closed. Use development screenshots for iteration and fresh canonical groups for further evaluation. Keep search and production actions outside the diagnostic. Stop before Phase 10E.
+Phase 10D adds [offline Play screenshot recognition](docs/phase10d.md) to the diagnostic. Only raster pixels and dimensions enter recognition. Preserve rejection on ambiguous evidence, keep notes separate, and reuse Board. Keep the frozen 50-layout evaluation and 40 negatives closed. Use development screenshots for iteration and fresh canonical groups for further evaluation.
+
+Phase 10E adds [offline solving and independent replay](docs/phase10e.md) to the diagnostic. Preserve complete MRV branching, global policy masking, private sampling streams, bounded traces and request cancellation. Only verified solutions carry placements. Preserve integration evidence and exclude the 50 new fingerprints from future independent checks. Production remains Python-backed. Stop before Phase 10F.
 
 ## Hardware and resource limits
 
@@ -99,7 +101,7 @@ Phase 10D adds [offline Play screenshot recognition](docs/phase10d.md) to the di
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
 8. Local Regional Queens application (8A), Playwright automation confined to it (8B), trained browser policies (8C), interactive AI Lab (8D), and reliability verification (8E).
 9. Computer vision using OpenCV, single-board localization and geometry (9A), followed by pixel-only state recognition (9B) and screenshot solving (9C).
-10. Local Chrome agent (10A), reliability and recovery (10B), browser-native actor feasibility (10C), browser-native vision feasibility (10D). FastAPI and Next.js dashboard work remains planned.
+10. Local Chrome agent (10A), reliability and recovery (10B), browser-native actor feasibility (10C), vision feasibility (10D), solving and search (10E). Production integration (10F) and dashboard work remain planned.
 11. Benchmarking, deployment, and documentation.
 
 ## Engineering standards
