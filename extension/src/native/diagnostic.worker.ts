@@ -1,7 +1,10 @@
 import { Board, type Position } from './board.ts'
 import { disposeModel, loadModel, predict, type ModelId } from './inference.ts'
+import { decode } from './vision/decode.ts'
+import { recognize, toBoard } from './vision/recognize.ts'
 
 export type Request =
+  | { op: 'image'; id: ModelId; bytes: ArrayBuffer; preview?: boolean }
   | { op: 'load' | 'dispose'; id: ModelId }
   | { op: 'predict'; id: ModelId; board: Position }
   | { op: 'measure'; id: ModelId; board: Position; warmups: number; repeats: number }
@@ -9,6 +12,17 @@ export type Request =
 async function run(request: Request) {
   const { id } = request
   switch (request.op) {
+    case 'image': {
+      const start = performance.now()
+      const pixels = await decode(request.bytes)
+      const decoded = performance.now()
+      const observation = recognize(pixels)
+      observation.timing.decode = decoded-start
+      const prediction = observation.status === 'RECOGNIZED'
+        ? await predict(id, toBoard(observation)) : undefined
+      observation.timing.total = performance.now()-start
+      return { observation, prediction, preview: request.preview ? pixels : undefined }
+    }
     case 'load': {
       const { metadata, loadMs, assetMs } = await loadModel(id)
       return { metadata, loadMs, assetMs }
@@ -40,7 +54,9 @@ let queue = Promise.resolve()
 self.onmessage = ({ data }: MessageEvent<{ seq: number; request: Request }>) => {
   queue = queue.then(async () => {
     try {
-      self.postMessage({ seq: data.seq, result: await run(data.request) })
+      const result = await run(data.request)
+      const preview = result && 'preview' in result && result.preview
+      self.postMessage({ seq: data.seq, result }, { transfer: preview ? [preview.data.buffer] : [] })
     } catch (error) {
       self.postMessage({ seq: data.seq, error: String(error) })
     }

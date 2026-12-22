@@ -19,3 +19,13 @@ span { font-size: clamp(18px,5vw,28px) }
 b { width: 74%; background: #173537; color: white; border-radius: 50%; font-size: 16px }
 li { padding: 8px 0; border-bottom: 1px solid #e9efec; font-weight: 600 }
 footer, #time { margin-top: 18px; font-size: 14px }
+main { max-width: 960px }
+form { gap: 12px }
+input { color: inherit; font: inherit; max-width: 230px }
+input[type=button],input[type=reset],input::file-selector-button { background: white; border: 1px solid #cadad4; border-radius: 9px; height: 46px; padding: 0 14px; cursor: pointer; color: inherit; font: inherit }
+#board { gap: 1px }
+span { position: relative; box-sizing: border-box; font-size: clamp(14px,4vw,25px) }
+span::after { content: attr(data-note); position: absolute; right: 2px; top: 0; font: bold 15px/1 sans-serif; color: #8a2339 }
+figure { margin: 20px 0 }
+figcaption { margin-bottom: 8px; font-weight: 600 }
+canvas { max-width: 100%; border-radius: 12px }

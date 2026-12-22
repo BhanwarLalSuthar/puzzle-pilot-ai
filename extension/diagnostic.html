@@ -10,11 +10,14 @@
   <main>
     <header><img src="/pilot.svg" alt="" width="36"> PuzzlePilot <small>Experimental</small></header>
     <h1>Browser inference</h1>
-    <p>Structured sample boards · WASM CPU · No screenshots or clicks</p>
+    <p>Local image recognition and WASM inference · No game actions</p>
     <form>
       <label>Frozen actor <select id="actor"><option>V2-D</option><option>RL-P2</option></select></label>
-      <label>Board <select id="size"></select></label>
+      <label>Sample <select id="size"></select></label>
+      <label>Or select a Play capture <input type="file" id="capture" accept="image/png,image/jpeg"></label>
       <button>Run prediction</button>
+      <input type="button" id="cancel" value="Cancel" hidden>
+      <input type="reset" value="Clear">
     </form>
     <section>
       <div id="board" aria-label="Sample board"></div>
@@ -25,6 +28,10 @@
         <p id="time"></p>
       </article>
     </section>
+    <figure hidden>
+      <figcaption>Original capture · Detected frame in blue</figcaption>
+      <canvas></canvas>
+    </figure>
     <footer>Numbers mark the top moves. Percentages are action probabilities. Coordinates start at one.</footer>
   </main>
 </body>

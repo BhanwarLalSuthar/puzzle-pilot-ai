@@ -121,7 +121,12 @@ npm.cmd --prefix extension run build
 Load or reload `extension/dist` unpacked. Open
 `chrome-extension://joeoecaplfjmgkmfpopjpfoeloelflhp/diagnostic.html`,
 choose an actor and board, then press **Run prediction**. This page works
-offline with local structured examples. The production agent still uses
+offline with local structured examples or a local Play screenshot. To try
+[Phase 10D](docs/phase10d.md), select an upright PNG or JPEG under **Or select a Play capture**
+and run prediction. A local example is
+`datasets/vision/phase9a/development/play-4-00-notes.png`. The blue outline
+shows the frame. Red crosses indicate notes. **Clear** releases the preview
+and returns to samples. The production agent still uses
 the local Python API. Keep the generated build private because it contains
 both actors. See [Phase 10C](docs/phase10c.md) for reproduction and timings.
 
@@ -551,10 +556,16 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 10A | [Autonomous Chrome extension for local Play](docs/phase10a.md) | Complete, awaiting owner review |
 | 10B | [Chrome agent reliability, recovery and usability](docs/phase10b.md) | Complete, awaiting owner review |
 | 10C | [Offline Chrome neural inference feasibility](docs/phase10c.md) | Complete, awaiting owner review |
+| 10D | [Offline screenshot recognition and neural prediction](docs/phase10d.md) | Complete, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 10D](docs/phase10d.md) reconstructed 199/200 fresh Play screenshots
+in Chrome. It rejected one ambiguous board and all 40 negatives. The diagnostic
+ran both actors offline and matched the independent masks and features on all
+199 accepted observations.
 
 [Phase 10C](docs/phase10c.md) matched PyTorch features, masks, greedy actions
 and ordered top-three rankings in 1,420 Chrome WASM comparisons. The separate

@@ -947,8 +947,8 @@ and independently scores the rendered board.
 
 ## Browser-native actor diagnostic (Phase 10C)
 
-The [experimental page](phase10c.md) owns a dedicated module worker. It accepts
-structured regions and placed queens only. The TypeScript board checks connectivity
+The [experimental page](phase10c.md) owns a dedicated module worker. Its structured
+input consists of regions and placed queens. The TypeScript board checks connectivity
 and legality, then emits contiguous schema 1 channels. A resident CPU WASM session
 maps those features to FP32 logits. Legal-only postprocessing supplies probabilities,
 entropy and ranked actions. Only the selected actor loads on demand. Session
@@ -958,3 +958,20 @@ The build copies private exports from `extension/public/models`. Python separate
 produces reference observations and scores recorded predictions. The toolbar,
 production panel and Play adapter have no dependency on the diagnostic. Their
 existing vision, search, backend, revision and [focus checks](phase10b.md) remain.
+
+## Offline screenshot diagnostic (Phase 10D)
+
+The [image path](phase10d.md) transfers an encoded buffer into that same worker.
+The decoder bounds the header before Chrome allocates the full raster. The vision
+modules receive only RGBA bytes, width and height. They score complete grids,
+normalize cell crops, classify artwork and measure shared edges. A consistent
+partition and valid placements are required before the worker invokes ONNX.
+Player notes never enter the ten channels. Rejections carry reasons and timing
+without authorizing any prediction or action.
+
+The diagnostic client admits up to four pending calls. The worker serializes
+model use and release. Cancel terminates the worker, rejects pending calls and
+invalidates stale replies. The page requests preview pixels explicitly. Batch
+checks receive only observations and predictions. Capture, reference labels,
+Python comparisons and evaluation reports live in separate scripts. The
+production toolbar, panel, manifest and backend are unchanged.
