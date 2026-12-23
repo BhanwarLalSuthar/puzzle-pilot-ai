@@ -10,17 +10,18 @@ export type Mode = keyof typeof modes
 export const speeds = { Slow: 1400, Normal: 580, Fast: 0 }
 export const ports = [8000, 8001, 8002] as const
 export type Port = (typeof ports)[number]
-export type Options = { mode: Mode; speed: keyof typeof speeds; port: Port }
+export type Options = { mode: Mode; speed: keyof typeof speeds }
 
 export const transitions = {
   IDLE: ['CHECKING_PAGE'],
-  CHECKING_PAGE: ['CHECKING_CONNECTION'],
-  CHECKING_CONNECTION: ['CAPTURING'],
+  CHECKING_PAGE: ['CHECKING_RUNTIME'],
+  CHECKING_RUNTIME: ['CAPTURING'],
   CAPTURING: ['RECOGNIZING', 'CAPTURING'],
   RECOGNIZING: ['PLANNING', 'DECIDING', 'VERIFYING', 'CAPTURING'],
   PLANNING: ['VERIFYING', 'CAPTURING'],
   DECIDING: ['VERIFYING', 'CAPTURING'],
-  VERIFYING: ['EXECUTING', 'CAPTURING', 'COMPLETED', 'DEAD_END'],
+  LOADING: ['DECIDING', 'PLANNING'],
+  VERIFYING: ['LOADING', 'DECIDING', 'PLANNING', 'EXECUTING', 'CAPTURING', 'COMPLETED', 'DEAD_END'],
   EXECUTING: ['VERIFYING', 'CAPTURING'],
   PAUSED: ['CHECKING_PAGE', 'USER_CONTROL', 'STOPPED'],
   COMPLETED: ['CHECKING_PAGE'],
@@ -148,8 +149,8 @@ export function readiness(service: Service, page: Page | undefined, capture: Cap
   const running = active(state)
   const reason = !page ? 'Open local Play and click the PuzzlePilot toolbar icon.'
     : capture === 'denied' ? activationHelp
-    : service.connection === 'Checking' ? 'Checking the local API…'
-    : service.issue || (service.vision !== 'available' ? 'Reconnect to local vision.'
+    : service.connection === 'Checking' ? 'Starting local vision…'
+    : service.issue || (service.vision !== 'available' ? 'Restart local vision.'
     : !solver ? modes[mode] + ' is unavailable. Restore its export or choose another solver.' : '')
   return { solver, running, reason, ready: !running && !reason }
 }

@@ -4,7 +4,7 @@ import { Board } from './board.ts'
 import { policy } from './policy.ts'
 
 export type ModelId = 'V2-D' | 'RL-P2'
-type Metadata = { sha256: string; bytes: number; input: (string | number)[]; output: string[] }
+type Metadata = { dtype:string; opset:number; sha256: string; bytes: number; input: (string | number)[]; output: string[] }
 ort.env.wasm.numThreads = 1
 ort.env.wasm.proxy = false
 ort.env.wasm.wasmPaths = { wasm: new URL(wasm, self.location.href).href }
@@ -22,7 +22,15 @@ async function asset(file: string) {
 export async function getModelMetadata(id: ModelId): Promise<Metadata> {
   if (id !== 'V2-D' && id !== 'RL-P2') throw Error('Unsupported actor')
   const metadata = await (await asset('metadata.json')).json()
-  if (!metadata[id]?.sha256) throw Error('Missing metadata for ' + id)
+  const expected = {
+    'V2-D': 'da4ba983016a0dcb9322531e68e33f3494a9e4f0565d9088c92b79c0e664790f',
+    'RL-P2': '7d6c007f41d9d8b56091bfa2b7fe0c740bb96aa39670bbd7dea2505c4a6cd7f8',
+  }
+  const actor = metadata[id]
+  if (actor?.sha256 !== expected[id] || actor.dtype !== 'float32' || actor.opset !== 18 ||
+      JSON.stringify(actor.input) !== '["B",10,"N","N"]' ||
+      JSON.stringify(actor.output) !== '["B","N**2"]')
+    throw Error('Unexpected model metadata for ' + id)
   return metadata[id]
 }
 

@@ -17,15 +17,13 @@ import {
   checking, readiness, sameDocument,
   type Capture, type Page,
   modes,
-  ports,
   speeds,
   type Mode,
   type Options,
   type Position,
-  type Port,
 } from './core'
 import { Agent, initial } from './agent'
-import { capabilities, ServiceError } from './api'
+import { actor } from './native/runtime'
 import { Mounting, playDocument } from './adapter'
 
 function Preview({ board, target }: { board: Position; target?: number }) {
@@ -69,7 +67,6 @@ function Panel() {
   const [settings, showSettings] = useState(false)
   const [details, showDetails] = useState(false)
   const [theme, setTheme] = useState(localStorage.theme || 'Auto')
-  const [port, setPort] = useState<Port>(ports.find((p) => String(p) === localStorage.port) ?? 8000)
   const [mode, setMode] = useState<Mode>('classical')
   const [speed, setSpeed] = useState<Options['speed']>('Normal')
   const [agent] = useState(() => new Agent(setReport, setService, (doc, value) => {
@@ -89,14 +86,17 @@ function Panel() {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    localStorage.port = port
     setService(checking)
-    capabilities(port, signal).then(
+    agent.runtime.initialize(signal).then(
       (value) => { if (!signal.aborted) setService(value) },
-      (error: ServiceError) => { if (!signal.aborted) setService(error.service) },
+      (error) => {
+        if (!signal.aborted) setService({
+          connection: 'Offline', vision: 'unavailable', modes: [], issue: String(error),
+        })
+      },
     )
     return () => controller.abort()
-  }, [port, attempt])
+  }, [agent, attempt])
   useEffect(() => {
     let serial = 0
     let timer: number
@@ -128,8 +128,11 @@ function Panel() {
     chrome.runtime.onMessage.addListener(activated)
     chrome.tabs.onActivated.addListener(check)
     chrome.tabs.onUpdated.addListener(updated)
-    const stop = () => agent.cancel('STOPPED')
-    const hide = () => { if (document.hidden) stop() }
+    const stop = () => {
+      agent.cancel('STOPPED')
+      agent.runtime.dispose()
+    }
+    const hide = () => { if (document.hidden) agent.cancel('STOPPED') }
     window.addEventListener('pagehide', stop)
     document.addEventListener('visibilitychange', hide)
     return () => {
@@ -144,23 +147,27 @@ function Panel() {
     }
   }, [agent])
   const start = (resume = false) => {
-    if (ready && page) void agent.start({ mode, port, speed }, page, resume)
+    if (ready && page) void agent.start({ mode, speed }, page, resume)
   }
-  const reconnect = () => retry((n) => n + 1)
+  const restartWorker = () => retry((n) => n + 1)
   const guidance = reason || (paused && !original ? 'Return to the original puzzle or restart analysis.'
     : paused && report.interruption === 'capture' ? 'Activated. Resume to verify capture.'
-    : paused && report.interruption === 'service'
-      ? 'Review Play and resume for a fresh scan.'
     : state === 'IDLE' || (!original && !running)
       ? 'Keep the full board visible. Start to scan and place queens.'
       : message)
+  const model = actor(mode)
+  const status: Partial<Record<typeof state, string>> = {
+    LOADING: 'Loading model', CAPTURING: 'Scanning board', RECOGNIZING: 'Scanning board',
+    DECIDING: 'Thinking', EXECUTING: 'Playing', USER_CONTROL: 'You have control',
+    PAUSED: report.recognitionRejected ? 'Recognition uncertain' : 'Paused',
+  }
   const inference = metrics.inference.at(-1)
   return (
-    <main data-state={state} data-capture={capture} data-vision={service.vision} data-report={JSON.stringify(report)}>
+    <main data-startup={agent.runtime.startup} data-state={state} data-capture={capture} data-vision={service.vision} data-report={JSON.stringify(report)}>
       <header>
         <img width="26" src="pilot.svg" alt="" />
         <strong>PuzzlePilot</strong>
-        <small className={connection === 'Connected' ? 'online' : ''}>● {connection}</small>
+        <small className={connection === 'Connected' ? 'online' : ''}>● {connection === 'Connected' ? agent.runtime.running ? 'Vision ready' : 'Starts on run' : connection === 'Checking' ? 'Starting…' : 'Vision stopped'}</small>
         <button
           className="icon"
           aria-label="Settings"
@@ -173,21 +180,6 @@ function Panel() {
       {settings && (
         <section className="settings">
           <label>
-            Local API port
-            <select
-              disabled={running}
-              value={port}
-              onChange={(e) => {
-                setService(checking)
-                setPort(Number(e.target.value) as Port)
-              }}
-            >
-              {ports.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-          <label>
             Theme
             <select value={theme} onChange={(e) => setTheme(e.target.value)}>
               {['Auto', 'Light', 'Dark'].map((t) => (
@@ -195,7 +187,7 @@ function Panel() {
               ))}
             </select>
           </label>
-          <button disabled={running} onClick={reconnect} aria-label="Check connection" title="Check connection">
+          <button disabled={running} onClick={restartWorker} aria-label="Check local vision" title="Check local vision">
             <RotateCcw />
           </button>
         </section>
@@ -219,13 +211,12 @@ function Panel() {
           <div role="status">
             <b>{capture === 'denied' ? 'Allow capture' : reason ? 'Check readiness'
               : state === 'IDLE' || (!original && !paused) ? 'Ready to scan'
-              : state === 'USER_CONTROL' ? 'You have control'
-              : state.replaceAll('_', ' ').toLowerCase()}</b>
+              : status[state] ?? state.replaceAll('_', ' ').toLowerCase()}</b>
             <p>{guidance}</p>
             {board && !running && !['COMPLETED', 'DEAD_END'].includes(state) &&
               <small>Last scan</small>}
             {service.issue && !running &&
-              <button className="retry" onClick={reconnect}><RotateCcw />Reconnect</button>}
+              <button className="retry" onClick={restartWorker}><RotateCcw />Restart vision</button>}
           </div>
         </div>
       </section>
@@ -240,6 +231,9 @@ function Panel() {
           ))}
         </select>
       </label>
+      <small>{model ? model + (agent.runtime.ready(model) ? ' · Ready'
+        : state === 'LOADING' ? ' · Loading…' : report.failure === 'MODEL' && report.mode === mode
+          ? ' · Unavailable' : ' · Loads on demand') : 'Classical search · No model required'}</small>
       <fieldset disabled={running}>
         <legend>Execution speed</legend>
         <div className="speeds">
@@ -302,7 +296,7 @@ function Panel() {
         </p>
       )}
       <footer>
-        Visible tab images stay on this device. Capture is checked when you start.
+        Processed in Chrome. Images stay in this extension.
       </footer>
     </main>
   )

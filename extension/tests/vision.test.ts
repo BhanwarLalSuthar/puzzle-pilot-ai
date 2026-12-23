@@ -96,5 +96,5 @@ test('cancel releases worker, bounds queue, ignores stale replies and restarts',
   assert.equal(await next,1)
   const last=call()
   workers[1].onmessageerror!(new MessageEvent('messageerror'))
-  await assert.rejects(last,/worker failed/)
+  await assert.rejects(last,/worker stopped/)
 })

@@ -10,7 +10,6 @@ import {
   expected,
   Interrupted,
   Mismatch,
-  position,
   Rejection,
   speeds,
   verify,
@@ -20,7 +19,8 @@ import {
   type State,
 } from './core.ts'
 import { connect, delay, reconcile, type Adapter, type Binding, type Snapshot } from './adapter.ts'
-import { analyze, capabilities, ServiceError } from './api.ts'
+import { NativeFailure, NativeRuntime, actor, reconstruct } from './native/runtime.ts'
+import { Board } from './native/board.ts'
 
 const now = () => performance.now()
 function measurements() {
@@ -31,7 +31,8 @@ function measurements() {
     planning: [] as number[],
     dispatch: [] as number[],
     modelAccess: [] as number[],
-    api: [] as number[],
+    decode: [] as number[],
+    dimensions: [] as number[][],
     interaction: [] as number[],
     verification: [] as number[],
     actions: [] as number[],
@@ -51,7 +52,8 @@ export type Report = {
   probability?: number
   mismatch?: boolean
   recognitionRejected?: boolean
-  interruption?: 'service' | 'capture'
+  failure?: string
+  interruption?: 'capture'
   page?: Page
   mode?: Mode
 }
@@ -68,6 +70,14 @@ export const initial: Report = {
 
 export class Agent {
   report = initial
+  readonly runtime = new NativeRuntime(reason => {
+    if (active(this.report.state)) {
+      this.report.failure = 'WORKER'
+      this.cancel('PAUSED', reason)
+    } else {
+      this.service({connection:'Offline',vision:'unavailable',modes:[],issue:reason})
+    }
+  })
   private binding?: Binding
   private controller?: AbortController
   private draining = Promise.resolve()
@@ -120,7 +130,7 @@ export class Agent {
     this.draining = new Promise<void>((resolve) => { release = resolve })
     this.move('CHECKING_PAGE', 'Checking local Play…', {
       ...initial, run, metrics, page: selected, mode: options.mode,
-      recognitionRejected: false, interruption: undefined,
+      failure: undefined, recognitionRejected: false, interruption: undefined,
       board: resume ? this.report.board : undefined,
     })
     try {
@@ -139,8 +149,8 @@ export class Agent {
         )
         signal.throwIfAborted()
         this.binding = adapter.binding
-        this.move('CHECKING_CONNECTION', 'Checking vision service…')
-        const available = await capabilities(options.port, signal)
+        this.move('CHECKING_RUNTIME', 'Checking local vision…')
+        const available = await this.runtime.initialize(signal)
         signal.throwIfAborted()
         this.service(available)
         if (!available.modes.includes(options.mode)) throw new Rejection('Model unavailable.')
@@ -148,16 +158,15 @@ export class Agent {
       })
     } catch (error) {
       if (signal.aborted) return
-      if (error instanceof ServiceError) this.service(error.service)
       if (error instanceof CaptureDenied) this.capture(selected, 'denied')
-      const paused = error instanceof Interrupted || error instanceof ServiceError
+      const paused = error instanceof Interrupted
       this.move(
         paused ? 'PAUSED' : error instanceof Rejection ? 'REJECTED' : 'ERROR',
         error instanceof Error ? error.message : String(error),
         {
           mismatch: error instanceof Mismatch, target: undefined, probability: undefined,
-          interruption: error instanceof ServiceError ? 'service'
-            : error instanceof CaptureDenied ? 'capture' : undefined,
+          failure: error instanceof NativeFailure ? error.code : undefined,
+          interruption: error instanceof CaptureDenied ? 'capture' : undefined,
         },
       )
     } finally {
@@ -170,7 +179,7 @@ export class Agent {
 
   private async play(
     adapter: Adapter,
-    { port, mode, speed }: Options,
+    { mode, speed }: Options,
     signal: AbortSignal,
     metrics: ReturnType<typeof measurements>,
   ) {
@@ -242,37 +251,33 @@ export class Agent {
       }
       signal.throwIfAborted()
       this.move('RECOGNIZING', 'Reading the visible puzzle…')
-      const op = page.solved || plan ? 'observe' : live ? 'step' : 'solve'
-      if (op === 'step') this.move('DECIDING', 'Recognizing and selecting one move…')
-      if (op === 'solve') this.move('PLANNING', 'Recognizing and checking the plan…')
-      const requestStart = now()
-      const response = analyze(port, signal, capture.png, op, mode, metrics.verified)
+      const response = this.runtime.recognize(capture.png, signal)
       capture = null
       const v = await response
-      metrics.api.push(now() - requestStart)
-      if (v.timings_ms.model_load) metrics.modelAccess.push(v.timings_ms.model_load)
       signal.throwIfAborted()
-      metrics.recognition.push(v.timings_ms.recognition)
-      if (v.timings_ms.inference) metrics.inference.push(v.timings_ms.inference)
-      if (op === 'solve') metrics.planning.push(v.timings_ms.search)
+      metrics.dimensions.push([v.width, v.height])
+      metrics.decode.push(v.timing.decode)
+      metrics.recognition.push(v.timing.recognition)
       if (!(await stable(page))) {
         retry('Layout changed repeatedly. Let Play settle and resume.')
         continue
       }
       signal.throwIfAborted()
-      if (v.recognition_status !== 'RECOGNIZED') {
-        metrics.rejections.push(v.recognition_status)
-        const reason = v.recognition_status.replaceAll('_', ' ').toLowerCase() +
-          '. Uncover the whole board, adjust zoom and resume.'
-        if (transient(v.recognition_status) && metrics.recaptures < 3) {
+      if (v.status !== 'RECOGNIZED') {
+        metrics.rejections.push(v.reason)
+        const reason = v.reason.replaceAll('_', ' ') +
+          '. Clear overlays or keyboard focus, fit the board and resume.'
+        if ((transient(v.reason) || ['Uncertain symbol', 'Ambiguous separator',
+          'INCOMPLETE_BOARD', 'MULTIPLE_CANDIDATES'].includes(v.reason)) && metrics.recaptures < 3) {
           retry(reason)
           continue
         }
         return this.move('PAUSED', reason, { recognitionRejected: true })
       }
-      const board = position(v)
+      const board = reconstruct(v)
       if (predicted) verify(predicted, board)
-      if (page.solved !== (v.initial_board_status === 'SOLVED'))
+      const current = new Board(board)
+      if (page.solved !== (current.status() === 'SOLVED'))
         throw new Mismatch('Completion mismatch')
       if (verifyStart !== undefined) {
         metrics.verification.push(now() - verifyStart)
@@ -286,32 +291,47 @@ export class Agent {
         probability: undefined,
       })
       if (page.solved) return this.move('COMPLETED', 'All queens verified.')
-      if (v.initial_board_status === 'DEAD_END')
+      if (current.status() === 'DEAD_END')
         return this.move('DEAD_END', 'No legal moves. Take control or undo in Play.')
-      if (v.initial_board_status !== 'IN_PROGRESS') throw new Rejection('Unknown board state')
-      if (op !== 'observe') {
-        if (
-          live
-            ? v.overall_status !== 'ACTION_SELECTED' || v.placements.length !== 1
-            : v.overall_status !== 'VERIFIED_SOLUTION' ||
-              v.verification_status !== 'VERIFIED' ||
-              v.placements.length !== board.size - board.queens.length
-        )
-          throw new Rejection(v.solver_status)
-        const actions = v.placements.map(({ row, col, action }) => {
-          if (v.cells[action]?.row !== row || v.cells[action]?.col !== col)
-            throw new Rejection('Action mismatch')
-          return action
-        })
-        if (!live) plan = actions
-      }
-      const action = plan ? plan[0] : v.placements[0].action
+      let action: number
+      let probability: number | undefined
+      if (!plan) {
+        const id = actor(mode)
+        if (id && !this.runtime.ready(id)) {
+          this.move('LOADING', 'Loading and checking ' + id + '…')
+          const start = now()
+          await this.runtime.load(id, signal)
+          signal.throwIfAborted()
+          metrics.modelAccess.push(now() - start)
+        }
+        if (live) this.move('DECIDING', 'Selecting one legal move…')
+        else this.move('PLANNING', 'Searching and replaying the plan…')
+        const result = live
+          ? await this.runtime.decide(board, mode, metrics.verified, signal)
+          : await this.runtime.solve(board, mode, signal)
+        signal.throwIfAborted()
+        if (result.stats.evaluations) metrics.inference.push(result.timing.inference)
+        if (live) {
+          const decision = result.decisions[0]
+          if (result.decisions.length !== 1 || decision.action === undefined)
+            throw new Rejection('Missing live decision')
+          action = decision.action
+          probability = decision.probabilities?.[action]
+        } else {
+          metrics.planning.push(result.timing.search)
+          plan = this.runtime.verify(board, result)
+          action = plan[0]
+        }
+        this.move('VERIFYING', 'Checking the target…')
+      } else action = plan[0]
+      if (!current.legalMask()[action]) throw new Rejection('Illegal action')
       const next = expected(board, action)
-      const { row, col, center } = v.cells[action]
-      const point = cssPoint(center, [v.image_width, v.image_height], page.viewport)
+      const [row, col] = current.decode(action)
+      const { x, y } = v.grid.cells[action]
+      const point = cssPoint([x, y], [v.width, v.height], page.viewport)
       this.move('EXECUTING', 'Place row ' + (row + 1) + ', column ' + (col + 1), {
         target: action,
-        probability: v.statistics.probability,
+        probability,
       })
       await delay(speeds[speed], signal)
       signal.throwIfAborted()
@@ -319,6 +339,8 @@ export class Agent {
         retry('Layout changed repeatedly. Let Play settle and resume.')
         continue
       }
+      signal.throwIfAborted()
+      await this.runtime.check(signal)
       signal.throwIfAborted()
       const click = now()
       const target = { row, col, point }

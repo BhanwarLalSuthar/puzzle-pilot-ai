@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Regional Queens · PuzzlePilot</title>
+<style>
+/* PLAY_CSS */
+body { display:grid; place-items:center; gap:20px }
+.board { width:min(65vh,80vw); --size:4 }
+.cell { display:grid; place-items:center; padding:0; border:none }
+</style>
+<h2>Offline interaction fixture</h2>
+<button aria-pressed="true">Queen</button>
+<button data-testid="new-puzzle" onclick="location.reload()">Reset fixture</button>
+<section id="grid" class="board" aria-label="Regional Queens board" data-testid="puzzle-board"
+ data-puzzle-id="local-fixture" data-revision="0" aria-busy="false"></section>
+<output id="result" data-testid="board-status" data-status="IN_PROGRESS"></output>
+<template id="piece"><!-- PLAY_QUEEN --></template>
+<script>
+const regions = [0,0,1,1, 0,2,2,1, 3,2,2,1, 3,3,2,1]
+const occupied = new Set()
+function legal(i) {
+  return [...occupied].every(j => {
+    const dr = Math.abs((i>>2)-(j>>2)), dc = Math.abs(i%4-j%4)
+    return dr && dc && (dr>1 || dc>1) && regions[i]!==regions[j]
+  })
+}
+regions.forEach((region,i) => {
+  const cell=document.createElement('button'), row=i>>2, col=i%4
+  cell.className='cell'
+  Object.assign(cell.dataset,{testid:'cell-'+row+'-'+col,row,col,queen:false,region,
+    right:col<3 && region!==regions[i+1],bottom:row<3 && region!==regions[i+4]})
+  cell.setAttribute('aria-disabled','false')
+  cell.onclick=()=>{
+    if (!occupied.delete(i)) {
+      if (!legal(i)) return
+      occupied.add(i)
+    }
+    cell.replaceChildren()
+    if (occupied.has(i)) cell.append(piece.content.cloneNode(true))
+    cell.dataset.queen=occupied.has(i)
+    grid.dataset.revision++
+    result.dataset.status=result.textContent=occupied.size===4?'SOLVED':
+      regions.some((_,j)=>legal(j))?'IN_PROGRESS':'DEAD_END'
+  }
+  grid.append(cell)
+})
+</script>

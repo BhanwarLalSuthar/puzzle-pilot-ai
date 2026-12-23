@@ -143,7 +143,7 @@ def smoke(panel):
     panel.shot("completed")
 
 
-def run(check, *, scale: float | None = None):
+def run(check, *, scale: float | None = None, prepare=None, before_open=None):
     OUT.mkdir(exist_ok=True, parents=True)
     exe = next(
         (Path(os.environ["LOCALAPPDATA"]) / "ms-playwright").glob(
@@ -175,7 +175,11 @@ def run(check, *, scale: float | None = None):
         )
         try:
             page = c.pages[0]
+            if prepare:
+                prepare(c, page)
             load(page, 5, 49)
+            if before_open:
+                before_open(page)
             panel = Panel(c, page)
             check(panel)
         finally:

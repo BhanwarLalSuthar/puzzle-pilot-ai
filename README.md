@@ -87,29 +87,30 @@ npm.cmd --prefix web run build
 
 ## Play with the Chrome extension
 
-The [Phase 10B agent](docs/phase10b.md) plays in your existing Chrome tab.
-Start the [local app](#play-regional-queens-locally) with OpenCV installed.
-In another PowerShell terminal at the repository root, run
+The [Phase 10F agent](docs/phase10f.md) scans, decides, searches and verifies
+in Chrome. [Local Play](#play-regional-queens-locally) still needs its game
+server. The extension needs no Python inference service, API port or OpenCV.
+From the repository root in PowerShell, run
 
 ```powershell
-cd extension
-npm.cmd ci
-npm.cmd run build
+npm.cmd --prefix extension ci
+npm.cmd --prefix extension run build
 ```
 
-Load `extension/dist` unpacked in Developer mode at `chrome://extensions`.
-Pin PuzzlePilot, open local Play, click the toolbar icon and choose **Start Agent**.
-**Capture unverified** is normal before the first scan. If Chrome blocks capture,
-click the pinned icon on the current Play tab and explicitly resume. **Reconnect**
-checks the API without placing a queen. Fast Solve is the default. The other five
-modes need the frozen exports.
-The panel captures the visible tab and verifies placements through the local vision API.
+Enable Developer mode at `chrome://extensions`, load `extension/dist` unpacked
+and pin PuzzlePilot. Open local Play and click the icon on that tab. Check
+**Vision ready** and **Local Play**, choose a solver and press **Start Agent**.
+Capture starts unverified. Keep the whole board visible and the window focused.
+**Pause**, **Resume**, **Stop** and **Take Over** leave existing placements intact.
+Fast Solve works without model assets. Neural modes require the pinned browser
+exports below. Each model loads on first use. No solver switches to Python.
 See [installation and troubleshooting](docs/extension-installation.md) and
 [extension architecture](docs/extension-architecture.md).
 
 ### Experimental offline solver and neural diagnostic
 
-With both local inference-v1 packages present, run these commands from the root
+For a fresh checkout with both local inference-v1 packages and no existing
+Phase 10C evidence, run these commands from the root
 after installing the base environment and extension dependencies.
 
 ```powershell
@@ -126,8 +127,7 @@ offline with local structured examples or a local Play screenshot. To try
 and run prediction. A local example is
 `datasets/vision/phase9a/development/play-4-00-notes.png`. The blue outline
 shows the frame. Red crosses indicate notes. **Clear** releases the preview
-and returns to samples. The production agent still uses
-the local Python API. Keep the generated build private because it contains
+and returns to samples. Keep the generated build private because it can contain
 both actors. See [Phase 10C](docs/phase10c.md) for reproduction and timings.
 
 For a full [offline solve](docs/phase10e.md), choose **Solver** and **Solve locally**.
@@ -565,16 +565,22 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 10C | [Offline Chrome neural inference feasibility](docs/phase10c.md) | Complete, awaiting owner review |
 | 10D | [Offline screenshot recognition and neural prediction](docs/phase10d.md) | Complete, awaiting owner review |
 | 10E | [Offline screenshot solving and verified replay](docs/phase10e.md) | Complete, awaiting owner review |
-| 10F | Production runtime integration | Planned, pending owner review |
+| 10F | [Browser-native autonomous Chrome agent](docs/phase10f.md) | Implemented, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
 
+[Phase 10F](docs/phase10f.md) connects the production Start Agent controls to
+the offline worker. The local React game still uses FastAPI for game state.
+Chrome verified 359 placements in 60 attempts, with 59 completions and one
+RL greedy dead end. Windows foreground ownership was unconfirmed throughout
+the shared-desktop check. See the phase report for the separate owner test.
+
 [Phase 10E](docs/phase10e.md) reconstructed 100/100 fresh local screenshots
 offline. Classical and both hybrid modes verified 100/100 each. V2-D greedy,
 RL-P2 greedy and sampled RL-P2 verified 91, 90 and 84 respectively. All 35
-policy dead ends were retained. Production still uses the local API.
+policy dead ends were retained.
 
 [Phase 10D](docs/phase10d.md) reconstructed 199/200 fresh Play screenshots
 in Chrome. It rejected one ambiguous board and all 40 negatives. The diagnostic

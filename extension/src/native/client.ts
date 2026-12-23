@@ -15,7 +15,10 @@ export class Client {
   private pending=new Map<number,Pending>()
   private closed=false
 
-  constructor() { this.start() }
+  private failed?: (reason:string)=>void
+  constructor(failed?: (reason:string)=>void) { this.failed=failed; this.start() }
+
+  get alive() { return !!this.worker }
 
   get size() { return this.pending.size }
 
@@ -23,10 +26,15 @@ export class Client {
     const worker=new Worker(new URL('./diagnostic.worker.ts',import.meta.url),{type:'module'})
     this.worker=worker
     worker.onerror=worker.onmessageerror=()=>{
-      if (this.worker===worker) this.stop('Diagnostic worker failed')
+      if (this.worker===worker) {
+        const reason='Local worker stopped. Review Play and resume.'
+        this.stop(reason)
+        this.failed?.(reason)
+      }
     }
     worker.onmessage=({data})=>{
       if (this.worker!==worker) return
+      if (data?.seq!==this.pending.keys().next().value) return
       const call=this.pending.get(data.seq)
       if (!call) return
       if (data.stage) { call.progress?.(data.stage); return }

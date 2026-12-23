@@ -993,3 +993,23 @@ the active ID terminates the worker and discards its sessions. Other queued
 requests survive. Trace storage is local to a request and capped at 256
 decisions. Recognition, admission, search limits and verification are separate
 failure boundaries. A browser solve never invokes the production HTTP client.
+
+## Production browser-native agent (Phase 10F)
+
+The side panel owns one [native runtime](../extension/src/native/runtime.ts)
+and the agent owns the current run. Chrome grants temporary access through
+the toolbar. An isolated, sequenced content port remains bound to the supported
+main document. The capture retains its original dimensions. Only PNG bytes
+move into the recognition worker. The panel validates the returned observation
+and compares it with the previous expected position before planning or deciding.
+No DOM board representation or solver output enters perception.
+
+The same worker powers the diagnostic. It imports the WASM provider on demand.
+Classical MRV can run with no model directory. One-step policies receive only
+regions and queen IDs, plus a private step seed for sampling. Search returns
+a complete plan that the panel independently replays. Click authorization stays
+with the adapter. Every step uses the latest visual center, checks current page
+identity and hit tests the intended cell. Cancellation invalidates the run and
+interrupts active worker requests. See [lifetime and permissions](extension-architecture.md)
+and [measured scope](phase10f.md). Python still serves game sessions, Lab and
+research APIs. There is no production inference connection to those APIs.

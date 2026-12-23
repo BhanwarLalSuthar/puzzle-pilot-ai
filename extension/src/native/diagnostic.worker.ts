@@ -1,8 +1,13 @@
 import { Board, type Position } from './board.ts'
-import { disposeModel, loadModel, predict, type ModelId } from './inference.ts'
+import type { ModelId } from './inference.ts'
 import { decode } from './vision/decode.ts'
 import { recognize, toBoard } from './vision/recognize.ts'
 import { outcome, solve, type Job, type Stage, type Result } from './search.ts'
+
+const inference = () => import('./inference.ts')
+const loadModel = async (id:ModelId) => (await inference()).loadModel(id)
+const predict: typeof import('./inference.ts').predict =
+  async (...args) => (await inference()).predict(...args)
 
 const actors = {
   async load(id: ModelId) { return (await loadModel(id)).metadata.sha256 },
@@ -35,6 +40,7 @@ async function solveImage(request:ImageJob, progress?:(stage:Stage)=>void):Promi
 export type Request =
   | ImageJob
   | (Job & {op:'decide'|'solve'; board:Position})
+  | {op:'initialize'}
   | {op:'recognize'; bytes:ArrayBuffer}
   | { op: 'image'; id: ModelId; bytes: ArrayBuffer; preview?: boolean }
   | { op: 'load' | 'dispose'; id: ModelId }
@@ -42,7 +48,15 @@ export type Request =
   | { op: 'measure'; id: ModelId; board: Position; warmups: number; repeats: number }
 
 async function run(request: Request, progress?:(stage:Stage)=>void) {
-  if (request.op==='recognize') return recognize(await decode(request.bytes))
+  if (request.op==='initialize') return {ready:true}
+  if (request.op==='recognize') {
+    const start=performance.now()
+    const pixels=await decode(request.bytes)
+    const elapsed=performance.now()-start
+    const observation=recognize(pixels)
+    observation.timing.decode=elapsed
+    return observation
+  }
   if (request.op==='solveImage') return solveImage(request,progress)
   if ('board' in request && 'solver' in request)
     return solve(request.board,request,actors,request.op==='decide',progress)
@@ -63,7 +77,7 @@ async function run(request: Request, progress?:(stage:Stage)=>void) {
       const { metadata, loadMs, assetMs } = await loadModel(id)
       return { metadata, loadMs, assetMs }
     }
-    case 'dispose': return disposeModel(id)
+    case 'dispose': return (await inference()).disposeModel(id)
     case 'predict': return predict(id, new Board(request.board))
     case 'measure': {
       const board = new Board(request.board)

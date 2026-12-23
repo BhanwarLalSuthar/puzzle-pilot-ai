@@ -36,7 +36,7 @@ export async function current() {
 export class Mounting extends Rejection {}
 
 // A read-only main-frame probe binds Start to the document shown in the panel.
-// Host access to loopback makes this possible even without a capture grant.
+// The toolbar action grants activeTab for this origin.
 export async function playDocument(): Promise<Page> {
   const tab = await current()
   const [frame] = await chrome.scripting.executeScript({

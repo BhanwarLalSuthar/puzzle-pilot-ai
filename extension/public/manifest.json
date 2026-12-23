@@ -4,16 +4,13 @@
   "version": "0.1.0",
   "minimum_chrome_version": "116",
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' data: http://127.0.0.1:8000 http://127.0.0.1:8001 http://127.0.0.1:8002"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' data:; worker-src 'self'"
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2+Nyi10VF6S/fzQ9ydQdvppHR5IYJTvUBFMNR/ZyYrgi4/WyB9QEng0rYjMHNdARklgRmpqzVvRIl8WbhXI4X9BCTjhLQq8t/lM44U2XoNUoKr58rFE4+FXWsgHMzLFWjHYwJrXXR+2oVoHnbAvKWkqRNd+ceRL/J+YMuMqa0WPDwtNnxUtoSXvbYXt9sWLfaWgNP5N8DSUfo86G2WoIxTPBcBATn4lUSakTqrHdoBLUOD4EQ3Gu8OGNgH4BZ1BUyvtCe5Nlx+XfJbt2K0msGDv7gNvD1v6okEbMY4UhimTe9BlrtjtnssT/7D2zLgbRGxixIa9/XGABbIhZNYU02wIDAQAB",
   "permissions": [
     "activeTab",
     "scripting",
     "sidePanel"
-  ],
-  "host_permissions": [
-    "http://127.0.0.1/*"
   ],
   "action": {
     "default_title": "Open PuzzlePilot"
