@@ -143,5 +143,5 @@ returns, and the critic captured little state-dependent return variation.
 Execution took 1,573.3 seconds through training and validation, including
 816.2 seconds in rollout collection and 122.8 seconds in PPO optimization.
 Peak RTX A500 CUDA memory was 118.88 MiB allocated and 154.00 MiB reserved.
-The [local report](../experiments/phase7e3/scratch_ppo_comparison.html)
+The local report at `experiments/phase7e3/scratch_ppo_comparison.html`
 contains every seed, stage, first successful trajectory and interval.

@@ -7,8 +7,8 @@ It neither identifies pieces or regions nor drives browser actions.
 
 ## Use a saved screenshot
 
-Follow the [Windows setup](../README.md#windows-installation) and
-[vision instructions](../README.md#detect-a-play-board-in-a-screenshot).
+Follow the [Windows setup](development-history.md#windows-installation) and
+[vision instructions](development-history.md#detect-a-play-board-in-a-screenshot).
 The standalone example below uses a development capture from this run.
 
 ```powershell

@@ -1,7 +1,7 @@
 # Phase 9B | Pixel-only Play state recognition
 
 A single complete, upright Play viewport can be converted into an independent
-engine board. The [CLI](../README.md#recognize-a-saved-play-state) needs the
+engine board. The [CLI](development-history.md#recognize-a-saved-play-state) needs the
 optional OpenCV installation. A local example using the development corpus is
 
 ```powershell

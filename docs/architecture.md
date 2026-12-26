@@ -1,5 +1,7 @@
 # Architecture
 
+For the current screenshot-to-action pipeline, see the [browser architecture](extension-architecture.md) and [packaged offline demo](phase10g.md). The sections below follow implementation order. Earlier design proposals and deployment boundaries reflect their original experiments.
+
 The repository uses a `src` layout so package imports resolve from the installed project rather than accidentally depending on the repository root.
 
 - `environment`: validated region layouts, queen state, placement rules, action encoding, and ASCII rendering.
@@ -120,7 +122,7 @@ For N solution queens, each subset is a bitmask, and excluding the full mask lea
 
 State identity includes the canonical puzzle fingerprint, a digest of the oriented normalized layout, and sorted placed action IDs. It distinguishes placements within the same orientation and distinguishes rotated layouts whose oriented partitions differ. The subset samplers accept already seen IDs as exclusions. A merge can also deduplicate with trajectory samples listed first to retain their expert actions. Future splits should group by canonical puzzle fingerprint before expanding states or augmentations. The fingerprint belongs in grouping metadata.
 
-A future fully convolutional PyTorch policy can consume these spatial planes and score one action per cell. Size-specific batches can preserve the unpadded representation. A future reinforcement learning environment can reuse the observable encoder and legal mask. Training on solution-consistent states alone does not teach recovery from incorrect moves. State counts and distributions also depend on the chosen puzzles and sampling method.
+The fully convolutional PyTorch policy consumes these spatial planes and scores one action per cell. Size-specific batches can preserve the unpadded representation. The reinforcement learning environment reuses the observable encoder and legal mask. Training on solution-consistent states alone does not teach recovery from incorrect moves. State counts and distributions also depend on the chosen puzzles and sampling method.
 
 ### Encoding benchmark
 
@@ -519,7 +521,7 @@ Among 152 V2-D failures, the highest-ranked correct move was second in 118 and a
 
 The portable model stores 1,207,556 bytes of FP32 parameters in a 1,215,238-byte archive. The original training checkpoint is 3,744,659 bytes. CPU and CUDA reloads each reproduced exact logits on 24 validation boards and matched masked probabilities and greedy actions. For an 8×8 board, median batch-one forward times were 0.972 ms on CPU and 2.314 ms on CUDA. At batch 128 the respective forward throughputs were 3,824 and 24,070 boards per second. These measurements describe this machine and timing setup.
 
-### Future independent RL benchmark
+### Independent RL benchmark design
 
 Phase 6D consumed the v1.0 test benchmark. The `v1.1_rl_benchmark` configuration fixes independent generation, rollout and bootstrap seeds, the 40/60/100/150/150 size quotas, and the same per-size generation mixture. At generation time, build the exclusion set from the canonical fingerprints of every split of both earlier datasets and of future RL development boards. Verify uniqueness, record the exclusion-set hash and generator provenance, and publish the resulting manifest before opening any benchmark predictions. Compare a frozen RL policy to the exported V2-D policy using the same test puzzles and placement-only interface. Choose hyperparameters on development data and protect both used supervised benchmarks from future training and checkpoint selection.
 
@@ -611,9 +613,9 @@ Environment work was the largest profiled stage at 32 slots. At 8×8, the CPU ne
 
 The 32-slot, 64-step CPU buffers use 2.64 MiB at size 4, 5.84 MiB at size 6, and 10.32 MiB at size 8. These capacities include pre-step and post-step observations and masks and all numeric metadata. CUDA inference peaked at 6.35 MiB allocated and 8.00 MiB reserved across timed cases.
 
-### Future Actor-Critic integration
+### Actor-Critic integration design
 
-Start with size-homogeneous CPU collection at `B=32` and `T=64`, and keep `gamma=1.0` for the initial short-episode baseline. Use a stochastic behavior policy and compute action log probabilities from the recorded masks. A future critic supplies the missing live and truncated values. Profile collection again once each policy forward also computes values.
+Start with size-homogeneous CPU collection at `B=32` and `T=64`, and keep `gamma=1.0` for the initial short-episode baseline. Use a stochastic behavior policy and compute action log probabilities from the recorded masks. The Phase 7C critic supplies the live and truncated values. The next section reports collection performance with value prediction.
 
 ## Actor-Critic initialization and rollout values (Phase 7C)
 

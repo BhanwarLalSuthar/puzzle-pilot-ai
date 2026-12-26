@@ -6,8 +6,8 @@ vision extra with the project's Windows setup first.
 ```powershell
 .\scripts\start_local_app.ps1
 curl.exe "http://127.0.0.1:8000/api/v1/vision/capabilities"
-curl.exe -H "Content-Type: image/png" --data-binary "@C:\Screenshots\Puzzle 6.png" "http://127.0.0.1:8000/api/v1/vision/solve?solver=classical"
-curl.exe -H "Content-Type: image/jpeg" --data-binary "@C:\Screenshots\Puzzle 6.jpg" "http://127.0.0.1:8000/api/v1/vision/solve?solver=rl-sampled&sampling_seed=41&temperature=0.8"
+curl.exe -H "Content-Type: image/png" --data-binary "@Puzzle 6.png" "http://127.0.0.1:8000/api/v1/vision/solve?solver=classical"
+curl.exe -H "Content-Type: image/jpeg" --data-binary "@Puzzle 6.jpg" "http://127.0.0.1:8000/api/v1/vision/solve?solver=rl-sampled&sampling_seed=41&temperature=0.8"
 ```
 
 ## Request

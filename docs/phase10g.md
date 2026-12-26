@@ -15,7 +15,7 @@ Keep the entire board visible and use normal page zoom as a starting point. A cl
 
 ## Build and package
 
-From the repository root on Windows, use the existing development environment with ONNX installed. Install the extension and web lockfile dependencies. The developer build type-checks the shared React grid from `web/`. Put trusted `V2-D.onnx`, `RL-P2.onnx` and `metadata.json` in `extension/public/models/`. The pinned files are the existing Phase 10C outputs. For a fresh export, follow the [browser model export workflow](../README.md#experimental-offline-solver-and-neural-diagnostic) using the trusted portable inference artifacts. Keep the original exports and their evidence intact.
+From the repository root on Windows, use the existing development environment with ONNX installed. Install the extension and web lockfile dependencies. The developer build type-checks the shared React grid from `web/`. Put trusted `V2-D.onnx`, `RL-P2.onnx` and `metadata.json` in `extension/public/models/`. The pinned files are the existing Phase 10C outputs. For a fresh export, follow the [browser model export workflow](../README.md#export-the-models) using the trusted portable inference artifacts. Keep the original exports and their evidence intact.
 
 ```powershell
 npm.cmd --prefix extension ci
@@ -30,6 +30,8 @@ On Windows the verification script requires Chrome for Testing, Playwright and a
 ```powershell
 .\.venv\Scripts\python.exe scripts/verify_release_extension.py
 ```
+
+See the [release audit](release-readiness.md) for the two local archive paths, checkout settings and source verification.
 
 ## Evidence and distribution
 

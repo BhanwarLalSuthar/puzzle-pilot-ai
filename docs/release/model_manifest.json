@@ -1,0 +1,56 @@
+{
+  "actors": {
+    "RL-P2": {
+      "actor_only": true,
+      "bytes": 1230165,
+      "dtype": "float32",
+      "input": [
+        "B",
+        10,
+        "N",
+        "N"
+      ],
+      "opset": 18,
+      "output": [
+        "B",
+        "N**2"
+      ],
+      "parameters": 301889,
+      "provenance": "Phase 7F pretrained PPO candidate, seed 42 at cycle 60, evaluated in Phase 7G",
+      "resource": "extension/models/RL-P2.onnx",
+      "sha256": "7d6c007f41d9d8b56091bfa2b7fe0c740bb96aa39670bbd7dea2505c4a6cd7f8",
+      "tensor_sha256": "64753267f4b25f178b58185d473c9f062fa5a0a42b9eafce39f52bde6ba6785a"
+    },
+    "V2-D": {
+      "actor_only": true,
+      "bytes": 1230164,
+      "dtype": "float32",
+      "input": [
+        "B",
+        10,
+        "N",
+        "N"
+      ],
+      "opset": 18,
+      "output": [
+        "B",
+        "N**2"
+      ],
+      "parameters": 301889,
+      "provenance": "Phase 6C supervised V2-D, final seed 42, evaluated in Phase 6D",
+      "resource": "extension/models/V2-D.onnx",
+      "sha256": "da4ba983016a0dcb9322531e68e33f3494a9e4f0565d9088c92b79c0e664790f",
+      "tensor_sha256": "62d5909fa12b45c325f56e32cc5c1706a13a247aae56f3622919ae19603f6291"
+    }
+  },
+  "runtime_metadata": "extension/models/metadata.json",
+  "schema": 1,
+  "sizes": [
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "wasm": "extension/assets/ort-wasm-simd-threaded-qh98TCA_.wasm"
+}

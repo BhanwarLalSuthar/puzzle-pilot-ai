@@ -145,7 +145,7 @@ constants (1.072 and 1.111) but exceeded empirical constant errors
 explained variance of 0.046 and 0.021. Isolation did not yield a stronger
 critic in this comparison.
 
-The [local dashboard](../experiments/phase7f/pretrained_ppo_comparison.html)
+The local dashboard at `experiments/phase7f/pretrained_ppo_comparison.html`
 includes decision replays. See summary.json for all strata, denominators
 and intervals, summary.csv for checkpoint rows and candidate.json for the
 selected model hash. The selected P2 seed 42 itself solved one fewer

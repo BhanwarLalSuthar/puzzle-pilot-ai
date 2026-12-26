@@ -1,7 +1,7 @@
 # Phase 8A | PuzzlePilot Regional Queens
 
 PuzzlePilot is a local, single-player web application. See the
-[Windows launcher and separate commands](../README.md#play-regional-queens-locally),
+[Windows launcher and separate commands](development-history.md#play-regional-queens-locally),
 [architecture](architecture.md#local-play-phase-8a) and
 [browser contract](browser-contract.md). The app uses fresh 4×4 to 8×8
 layouts. No training, inference, hints, browser agent or external service

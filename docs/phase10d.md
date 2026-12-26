@@ -2,13 +2,13 @@
 
 **GO for offline recognition of supported local Play captures.** The frozen browser run met every proposed target. It reconstructed 199/200 fresh positives, accepted zero incorrect boards, rejected 40/40 negatives, and placed all 7,551 accepted centers safely. The sole ambiguous separator also stopped Python. Median/P95 recognition was 82.15/220.63 ms. No unexpected network requests occurred. The reviewed build adds 5,701 ZIP bytes without new WASM. A focused TypeScript port is practical for this renderer.
 
-Keep the Python-backed production agent. Only 50 positive layouts and eight examples per negative family were tested. Small occlusions, compression, other renderers, alternate artwork and physical phones need independent evidence. The run-length frame envelope, continuous Lab and area interpolation need regression coverage as rendering changes. A future developer should study focus rings on development captures, then use new canonical groups for any new claim.
+This study retained the Python-backed production agent until the [native integration](phase10f.md). Only 50 positive layouts and eight examples per negative family were tested. Small occlusions, compression, other renderers, alternate artwork and physical phones need independent evidence. The run-length frame envelope, continuous Lab and area interpolation need regression coverage as rendering changes. A future developer should study focus rings on development captures, then use new canonical groups for any new claim.
 
-Further work requires separate review. Classical MRV needs deterministic branching, bounded cancellation and independent replay. Hybrid search needs frozen policy ordering, search-local caches and tests of exhaustion and fallback semantics. Autonomous integration needs revision, document, focus, capture and hit-test guards plus verified post-click pixels and recovery. Removing the inference service dependency requires offline packaging, resource failure handling and matched end-to-end validation of every supported mode. Play still needs its local game service.
+Subsequent work added [offline search and replay](phase10e.md), [guarded browser actions](phase10f.md) and [private packaging](phase10g.md). The separate React Play website still needs its game service.
 
 ## Try the diagnostic
 
-Build and load the private unpacked extension using the [README](../README.md#experimental-offline-neural-diagnostic).
+Build and load the private unpacked extension using the [diagnostic guide](development-history.md#experimental-offline-solver-and-neural-diagnostic).
 Open `chrome-extension://joeoecaplfjmgkmfpopjpfoeloelflhp/diagnostic.html` in a disposable profile.
 Choose a local Play PNG or JPEG and **Run prediction**. Select either frozen actor. Clear releases the preview and returns to structured examples. Neither the toolbar nor the game needs a file picker.
 

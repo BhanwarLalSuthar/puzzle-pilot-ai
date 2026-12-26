@@ -16,7 +16,7 @@
 | 6A | Generation benchmark, independent split inventory, expert-corrected states, and quality report | Complete, awaiting review |
 | 6B | Matched full-network fine-tuning, paired validation, and legacy regression | Complete, awaiting review |
 | 6C | Multi-seed loss and initialization ablations, research report, and checkpoint selection | Complete, awaiting review |
-| 6D | Independent v1.0 evaluation, portable inference model, and future benchmark configuration | Complete, awaiting review |
+| 6D | Independent v1.0 evaluation, portable inference model, and v1.1 benchmark configuration | Complete, awaiting review |
 | 7A | Gymnasium environment, sparse rewards, reproducible reset, and supervised parity | Complete, awaiting review |
 | 7B | Synchronous rollout storage, masked sampling, discounted returns, and reward sparsity analysis | Complete, awaiting review |
 | 7C | Actor-Critic transfer, critic diagnostics, value-aware rollouts, and CPU/CUDA profiling | Complete, awaiting review |
@@ -43,7 +43,8 @@
 | 10E | [Browser-native solving, search and verified replay](phase10e.md) | Complete, awaiting owner review |
 | 10F | [Browser-native autonomous Chrome agent](phase10f.md) | Implemented, awaiting owner review |
 | 10G | [Local release packaging, installation and demonstration](phase10g.md) | Local candidate, awaiting owner review |
-| 10 | FastAPI backend and Next.js dashboard | Planned |
-| 11 | Benchmarks, deployment, and complete documentation | Planned |
+| 11A | [Repository presentation and release audit](release-readiness.md) | Prepared for owner review |
+
+The FastAPI game and research APIs are implemented. A separate Next.js dashboard remains optional future work. The Chrome candidate is private.
 
 Only move to a new phase after reviewing the prior phase. Never use external sites for browser automation; keep it within the project's own local puzzle environment.

@@ -11,7 +11,7 @@ The two greedy actors tied on this development set.
 
 ## Run a demo
 
-Start the [two loopback services](../README.md#play-regional-queens-locally).
+Start the [two loopback services](development-history.md#play-regional-queens-locally).
 In a second PowerShell terminal at the repository root, choose one command.
 
 ```powershell

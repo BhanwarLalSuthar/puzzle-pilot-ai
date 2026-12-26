@@ -2,7 +2,7 @@
 
 Phase 8A provides a human interface. The Phase 8B browser agent interacts
 only with this local application. Start it from the
-[Windows instructions](../README.md#play-regional-queens-locally).
+[Windows instructions](development-history.md#play-regional-queens-locally).
 
 ## Reproducible entry
 

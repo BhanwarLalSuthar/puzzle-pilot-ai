@@ -1,0 +1,7 @@
+# Match the private Chrome candidate for files copied or transformed during packaging.
+/extension/demo.html text eol=lf
+/extension/panel.html text eol=lf
+/extension/public/pilot.svg text eol=lf
+/extension/public/manifest.json text eol=crlf
+/extension/legal/*.txt text eol=lf
+/docs/release/*.md text eol=lf

@@ -29,10 +29,9 @@ Cold starts and the size of the WASM binary are the main costs. Reuse a
 loaded session for decisions within one page. A neural ranking remains a
 distribution over placements, with no guarantee of a solvable continuation.
 
-The Python backend still runs the local game, screenshot decoding, OpenCV
+At the time of this diagnostic, the Python backend ran the local game, screenshot decoding, OpenCV
 localization, region and symbol reconstruction, production neural modes,
-search and replay verification. There is no new browser vision, action
-permission or autonomy. The [10B.1 focus limitation](phase10b.md#phase-10b1-focus-diagnosis)
+search and replay verification. See the [native agent](phase10f.md) for the subsequent browser integration. The [10B.1 focus limitation](phase10b.md#phase-10b1-focus-diagnosis)
 still applies. No WebGPU, extra threads, training or benchmark selection.
 
 ## Reproduce on Windows

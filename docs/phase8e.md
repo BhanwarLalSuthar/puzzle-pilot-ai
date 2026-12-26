@@ -62,7 +62,7 @@ evaluations, table entries and the recorded event stream.
 
 ## Reproduce locally
 
-Follow the [Windows setup](../README.md#windows-installation), then install
+Follow the [Windows setup](development-history.md#windows-installation), then install
 `web/package-lock.json` through `npm.cmd --prefix web ci`. A clean clone
 contains the generation exclusion list and the classical search profile.
 Play and Classical MRV require neither datasets nor checkpoints.

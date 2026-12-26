@@ -94,7 +94,7 @@ steps. Do not repeat them on the consumed benchmark.
 ```
 
 Analysis and reporting alone rebuild results from saved observations and
-measurements. Open [the offline report](../experiments/phase7g/final_rl_evaluation.html).
+measurements. Open the offline report at `experiments/phase7g/final_rl_evaluation.html`.
 The initial freeze through report took 297.84 seconds including orchestration.
 The seven rollout loops took 141.53 seconds combined. Integrity checks compare
 historical file hashes excluding closed test shards, and before/after model

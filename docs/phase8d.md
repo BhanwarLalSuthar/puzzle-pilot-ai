@@ -1,6 +1,6 @@
 # Phase 8D | Interactive AI Lab
 
-Start the [local app](../README.md#play-regional-queens-locally) and open
+Start the [local app](development-history.md#play-regional-queens-locally) and open
 [AI Lab](http://127.0.0.1:5173/#lab). The Lab has a separate puzzle session.
 Switching back to Play keeps the human position and notes. A page refresh
 starts over. The usual single-process session capacity and eviction rules apply.
@@ -133,8 +133,8 @@ coverage against the engine. No training or benchmark replay is involved.
 
 ## Verification
 
-Run the [repository checks](../README.md#verify-the-environment) and
-[frontend checks](../README.md#frontend-checks), then run these commands
+Run the [repository checks](development-history.md#verify-the-environment) and
+[frontend checks](development-history.md#frontend-checks), then run these commands
 with the services available and both exports installed.
 
 ```powershell

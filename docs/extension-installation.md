@@ -18,12 +18,12 @@ npm.cmd --prefix extension run build
 Fast Solve needs no weights. To enable all neural choices, supply the
 verified `metadata.json`, `V2-D.onnx` and `RL-P2.onnx` under
 `extension/public/models/` **before building**. See the
-[export procedure](../README.md#experimental-offline-solver-and-neural-diagnostic)
+[export procedure](../README.md#export-the-models)
 for a fresh environment. Reuse existing verified assets in a research checkout.
 The exporter also writes Phase 10C evidence. Keep builds containing models private.
 
 The React Play website requires its own game backend. Follow the
-[local setup](../README.md#windows-installation) and run
+[local setup](development-history.md#windows-installation) and run
 
 ```powershell
 npm.cmd --prefix web ci

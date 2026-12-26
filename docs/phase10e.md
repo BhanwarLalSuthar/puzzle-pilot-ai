@@ -3,7 +3,7 @@
 **GO for owner review of Phase 10F.** The offline Chrome diagnostic met the proposed
 engineering objectives on local Play. All 565 returned solutions passed independent
 ground-truth replay. The 35 policy dead ends produced no plans. Keep classical MRV
-as the default. Production still uses Python and FastAPI. No permission, automation,
+as the default. Production used Python and FastAPI during this study. The [native agent](phase10f.md) subsequently replaced that inference path. No permission, automation,
 training or model change was made.
 
 ## Try it
