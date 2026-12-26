@@ -6,7 +6,7 @@ Build a small AI model from scratch that learns to solve original constraint-bas
 
 ## Current phase and scope
 
-**Phase 10F (browser-native autonomous Chrome agent) is complete and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
+**Phase 10G (private Chrome release candidate and offline demonstration) is implemented and awaiting owner review.** The v0.1 pilot and the v1.0 dataset are immutable local artifacts.
 
 The engine uses zero-based coordinates and one queen per row, column, and region in a solved board. Only immediate neighbors conflict diagonally. Region validation checks structure and connectivity. The placement mask comes from the current board and uses row-major order. See [the engine architecture](docs/architecture.md) for the API and complexity.
 
@@ -81,7 +81,9 @@ Phase 10D adds [offline Play screenshot recognition](docs/phase10d.md) to the di
 
 Phase 10E adds [offline solving and independent replay](docs/phase10e.md) to the diagnostic. Preserve complete MRV branching, global policy masking, private sampling streams, bounded traces and request cancellation. Only verified solutions carry placements. Preserve integration evidence and exclude the 50 new fingerprints from future independent checks. The original diagnostic measured offline file replay.
 
-Phase 10F adds the [production native agent](docs/phase10f.md). Keep inference and screenshots extension-local. Use the shared worker, load pinned FP32 actors lazily and preserve the classical path without models. Preserve guarded clicks, bounded rescans, fresh observations on explicit resume and honest policy dead ends. Keep test-only fixtures outside the extension. Record Windows foreground separately from Chrome focus. Preserve the matched attempts and their fingerprints. Stop before Phase 10G.
+Phase 10F adds the [production native agent](docs/phase10f.md). Keep inference and screenshots extension-local. Use the shared worker, load pinned FP32 actors lazily and preserve the classical path without models. Preserve guarded clicks, bounded rescans, fresh observations on explicit resume and honest policy dead ends. Keep test-only fixtures outside the extension. Record Windows foreground separately from Chrome focus. Preserve the matched attempts and their fingerprints.
+
+Phase 10G adds the [private release candidate](docs/phase10g.md). Keep the demo at its exact extension URL and bind controls to one document with the same guards as loopback Play. Keep answers out of packaged layouts and keep pixels as the only recognition input. Keep archives, models and evidence local and ignored. Preserve the 30 release attempts and separate Chrome focus from Windows foreground evidence. Further distribution and Phase 11 require owner review.
 
 ## Hardware and resource limits
 
@@ -103,7 +105,7 @@ Phase 10F adds the [production native agent](docs/phase10f.md). Keep inference a
    Phase 7H.1 adds deterministic search over frozen policies and a classical reference. Phase 7H.2 benchmarks and independently verifies the frozen deployment choices.
 8. Local Regional Queens application (8A), Playwright automation confined to it (8B), trained browser policies (8C), interactive AI Lab (8D), and reliability verification (8E).
 9. Computer vision using OpenCV, single-board localization and geometry (9A), followed by pixel-only state recognition (9B) and screenshot solving (9C).
-10. Local Chrome agent (10A), reliability and recovery (10B), browser-native actor feasibility (10C), vision feasibility (10D), solving and search (10E). Production integration (10F) is implemented. Dashboard work remains planned.
+10. Local Chrome agent (10A), reliability and recovery (10B), browser-native actor feasibility (10C), vision feasibility (10D), solving and search (10E), production integration (10F), and the private release candidate (10G). Dashboard work remains planned.
 11. Benchmarking, deployment, and documentation.
 
 ## Engineering standards

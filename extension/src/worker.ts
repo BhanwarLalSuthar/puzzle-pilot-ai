@@ -11,6 +11,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     reply(generation)
 })
 chrome.runtime.onConnect.addListener((port) => {
+  // The bundled demo receives its own document-scoped connection.
+  if (port.name.startsWith('pilot-demo:')) return
   if (port.name !== 'run' || port.sender?.url !== chrome.runtime.getURL('panel.html'))
     port.disconnect()
   else port.postMessage(generation)

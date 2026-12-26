@@ -1,0 +1,14 @@
+.demo { max-width: 590px; padding: 0 0 24px }
+header .wrap { height: 61px }
+.demo-heading, .demo-controls { display: flex; align-items: center; gap: 10px }
+.demo-heading { justify-content: space-between; flex-wrap: wrap; margin: 18px 0 14px }
+.demo-heading p { color: var(--muted); margin: 3px 0 0 }
+.demo-heading label { display: grid; gap: 4px; font-size: .875rem }
+.demo-heading select { height: 36px; padding-inline: 12px; appearance: auto }
+.demo .board { width: min(100%, 494px, max(245px, 100vh - 245px)); margin-inline: auto }
+.demo-controls { justify-content: center; flex-wrap: wrap; margin-top: 14px }
+.demo-controls button { min-height: 38px; padding-inline: 14px; border: 1px solid var(--line); background: var(--card) }
+.demo-controls button[aria-pressed=true] { background: var(--tint); color: var(--accent) }
+.demo-status, .demo-help { text-align: center }
+.demo-status { font-weight: 700 }
+.demo-help { color: var(--muted); font-size: .9rem; line-height: 1.5 }

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build --configLoader runner",
+    "build:release": "tsc --noEmit && vite build --configLoader runner --mode release",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "node --experimental-strip-types --test tests/*.test.ts"

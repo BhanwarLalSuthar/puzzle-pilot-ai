@@ -1,4 +1,4 @@
-import type { Request, SearchImage } from './diagnostic.worker.ts'
+import type { Request, SearchImage } from './runtime.worker.ts'
 import { outcome, type Job, type Result, type Stage } from './search.ts'
 import type { Position } from './board.ts'
 import type { Observation } from './vision/recognize.ts'
@@ -23,7 +23,7 @@ export class Client {
   get size() { return this.pending.size }
 
   private start() {
-    const worker=new Worker(new URL('./diagnostic.worker.ts',import.meta.url),{type:'module'})
+    const worker=new Worker(new URL('./runtime.worker.ts',import.meta.url),{type:'module'})
     this.worker=worker
     worker.onerror=worker.onmessageerror=()=>{
       if (this.worker===worker) {

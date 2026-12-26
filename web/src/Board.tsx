@@ -14,7 +14,7 @@ export function Queen() {
 }
 
 interface Props {
-  game: Game
+  game: Pick<Game, 'id' | 'size' | 'regions' | 'queens' | 'revision'>
   busy: boolean
   notes: Set<number>
   play: (row: number, col: number) => void

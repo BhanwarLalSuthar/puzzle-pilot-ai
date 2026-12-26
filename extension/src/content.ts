@@ -6,6 +6,7 @@ import { dispatch, type PageControls } from './controls'
   const scope = globalThis as typeof globalThis & { pilotInstalled?: string }
   if (scope.pilotInstalled === chrome.runtime.id) return
   scope.pilotInstalled = chrome.runtime.id
+  const demo = location.href === chrome.runtime.getURL('demo.html')
   const boardSelector = '[data-testid="puzzle-board"]'
   const queen = () =>
     [...document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(
@@ -18,10 +19,10 @@ import { dispatch, type PageControls } from './controls'
     const dialog = document.querySelector('dialog[open]')
     const solved = status?.dataset.status === 'SOLVED'
     if (
-      !/^http:\/\/(127\.0\.0\.1|localhost):517[345]$/.test(location.origin) ||
+      (!demo && !/^http:\/\/(127\.0\.0\.1|localhost):517[345]$/.test(location.origin)) ||
       document.hidden ||
       !['', '#play'].includes(location.hash) ||
-      location.pathname !== '/' ||
+      (!demo && location.pathname !== '/') ||
       document.title !== 'Regional Queens · PuzzlePilot' ||
       !board?.dataset.puzzleId ||
       board.getAttribute('aria-label') !== 'Regional Queens board' ||
@@ -96,13 +97,10 @@ import { dispatch, type PageControls } from './controls'
     },
   }
 
-  chrome.runtime.onConnect.addListener((port) => {
-    if (
-      port.sender?.id !== chrome.runtime.id ||
-      port.sender.url !== chrome.runtime.getURL('panel.html') ||
-      !/^pilot:[a-f0-9-]{36}$/.test(port.name)
-    )
-      return port.disconnect()
+  function fromPanel(sender?: chrome.runtime.MessageSender) {
+    return sender?.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('panel.html')
+  }
+  function accept(port: chrome.runtime.Port) {
     const events = new AbortController()
     let interrupted = false
     let sequence = 0
@@ -144,5 +142,38 @@ import { dispatch, type PageControls } from './controls'
         })
       }
     })
-  })
+  }
+
+  if (demo) {
+    void (async () => {
+      const tab = await chrome.tabs.getCurrent()
+      if (tab?.id === undefined) return
+      const [context] = await chrome.runtime.getContexts({
+        contextTypes: [chrome.runtime.ContextType.TAB],
+        tabIds: [tab.id],
+        frameIds: [0],
+        documentUrls: [location.href],
+      })
+      if (!context?.documentId) return
+      const prefix = 'pilot-demo:' + context.documentId + ':'
+      chrome.runtime.onConnect.addListener((port) => {
+        if (fromPanel(port.sender) && port.name.startsWith(prefix) &&
+            /^[a-f0-9-]{36}$/.test(port.name.slice(prefix.length))) accept(port)
+      })
+      chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+        if (!fromPanel(sender) || msg?.demoAck !== context.documentId) return
+        const { puzzle, revision, row, col } = msg
+        const board = document.querySelector<HTMLElement>(boardSelector)
+        const cell = board?.querySelector<HTMLElement>(`[data-testid="cell-${Number(row)}-${Number(col)}"]`)
+        reply(!document.hidden && board?.dataset.puzzleId === puzzle &&
+          board?.dataset.revision === String(Number(revision) + 1) &&
+          board?.getAttribute('aria-busy') === 'false' && cell?.dataset.queen === 'true')
+      })
+    })()
+  } else {
+    chrome.runtime.onConnect.addListener((port) => {
+      if (fromPanel(port.sender) && /^pilot:[a-f0-9-]{36}$/.test(port.name)) accept(port)
+      else port.disconnect()
+    })
+  }
 })()

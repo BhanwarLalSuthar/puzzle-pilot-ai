@@ -28,9 +28,10 @@ export interface Adapter {
 
 export async function current() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  if (!tab?.id || !supported(tab.url) || tab.status !== 'complete')
-    throw new Rejection('Open local Play and click the PuzzlePilot toolbar icon.')
-  return { tabId: tab.id, windowId: tab.windowId }
+  const demo = tab?.url === chrome.runtime.getURL('demo.html')
+  if (!tab?.id || (!demo && !supported(tab.url)) || tab.status !== 'complete')
+    throw new Rejection('Open the offline demo or local Play and click the PuzzlePilot toolbar icon.')
+  return { tabId: tab.id, windowId: tab.windowId, demo }
 }
 
 export class Mounting extends Rejection {}
@@ -38,7 +39,18 @@ export class Mounting extends Rejection {}
 // A read-only main-frame probe binds Start to the document shown in the panel.
 // The toolbar action grants activeTab for this origin.
 export async function playDocument(): Promise<Page> {
-  const tab = await current()
+  const { demo, ...tab } = await current()
+  if (demo) {
+    const [context] = await chrome.runtime.getContexts({
+      contextTypes: [chrome.runtime.ContextType.TAB],
+      tabIds: [tab.tabId],
+      windowIds: [tab.windowId],
+      frameIds: [0],
+      documentUrls: [chrome.runtime.getURL('demo.html')],
+    })
+    if (!context?.documentId) throw new Mounting('Waiting for the offline demo.')
+    return { ...tab, documentId: context.documentId, demo: true }
+  }
   const [frame] = await chrome.scripting.executeScript({
     target: { tabId: tab.tabId },
     func: () => document.title === 'Regional Queens · PuzzlePilot' &&
@@ -127,14 +139,12 @@ export async function connect(
     chrome.tabs.onActivated.removeListener(onSwitch)
     chrome.tabs.onUpdated.removeListener(onLoad)
   })
-  const [frame] = await chrome.scripting.executeScript({
-    target: { tabId, documentIds: [selected.documentId] },
-    files: ['content.js'],
-  })
+  const documentId = selected.documentId
+  if (!sameDocument(selected, await playDocument())) throw new Rejection('Puzzle document changed')
+  const port = selected.demo
+    ? chrome.runtime.connect({ name: `pilot-demo:${documentId}:${run}` })
+    : await connectPlay(tabId, documentId, run, signal)
   signal.throwIfAborted()
-  if (frame?.documentId !== selected.documentId || frame.frameId !== 0) throw new Rejection('Missing Play document')
-  const documentId = frame.documentId
-  const port = chrome.tabs.connect(tabId, { documentId, name: 'pilot:' + run })
   let sequence = 0
   let pending: ((value: Snapshot) => void) | undefined
   let fail: ((error: Error) => void) | undefined
@@ -196,7 +206,7 @@ export async function connect(
   if (previous && previous.puzzle !== puzzle)
     throw new Rejection('Puzzle replaced. Restart analysis.')
   return {
-    binding: { tabId, windowId, documentId, puzzle },
+    binding: { ...selected, puzzle },
     send,
     async capture(before) {
       await delay(captureWait(lastCapture, performance.now()), signal)
@@ -216,6 +226,16 @@ export async function connect(
   }
 }
 
+async function connectPlay(tabId: number, documentId: string, run: string, signal: AbortSignal) {
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId, documentIds: [documentId] },
+    files: ['content.js'],
+  })
+  signal.throwIfAborted()
+  if (frame?.documentId !== documentId || frame.frameId !== 0) throw new Rejection('Missing Play document')
+  return chrome.tabs.connect(tabId, { documentId, name: 'pilot:' + run })
+}
+
 // Cancellation closes the command port immediately. A click already sent can
 // still settle. Inspect only its acknowledgment in that exact document.
 export async function reconcile(binding: Binding, revision: number, target: Target) {
@@ -224,6 +244,13 @@ export async function reconcile(binding: Binding, revision: number, target: Targ
     await delay(150)
     const tab = await current()
     if (tab.tabId !== tabId || tab.windowId !== windowId) break
+    if (binding.demo) {
+      if (!sameDocument(binding, await playDocument())) break
+      if (await chrome.runtime.sendMessage({
+        demoAck: documentId, puzzle, revision, row: target.row, col: target.col,
+      }).catch(() => false)) return true
+      continue
+    }
     const [ack] = await chrome.scripting.executeScript({
       target: { tabId, documentIds: [documentId] },
       args: [puzzle, revision, target.row, target.col],

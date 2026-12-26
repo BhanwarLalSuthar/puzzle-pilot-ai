@@ -132,7 +132,7 @@ export function cssPoint([x, y]: Pair, [w, h]: Pair, [width, height]: Pair): Pai
   return [(x * width) / w, (y * height) / h]
 }
 
-export type Page = { windowId: number; tabId: number; documentId: string }
+export type Page = { windowId: number; tabId: number; documentId: string; demo?: true }
 export type Capture = 'unknown' | 'activated' | 'verified' | 'denied'
 export type Service = {
   connection: 'Checking' | 'Connected' | 'Offline'
@@ -141,13 +141,13 @@ export type Service = {
   issue?: string
 }
 export const checking: Service = { connection: 'Checking', vision: 'unknown', modes: [] }
-export const activationHelp = 'Click the PuzzlePilot toolbar icon on this Play tab to allow capture.'
+export const activationHelp = 'Click the PuzzlePilot toolbar icon on this tab to allow capture.'
 
 export function readiness(service: Service, page: Page | undefined, capture: Capture,
                           mode: Mode, state: State) {
   const solver = service.modes.includes(mode)
   const running = active(state)
-  const reason = !page ? 'Open local Play and click the PuzzlePilot toolbar icon.'
+  const reason = !page ? 'Open the offline demo or local Play, then click the PuzzlePilot toolbar icon.'
     : capture === 'denied' ? activationHelp
     : service.connection === 'Checking' ? 'Starting local vision…'
     : service.issue || (service.vision !== 'available' ? 'Restart local vision.'

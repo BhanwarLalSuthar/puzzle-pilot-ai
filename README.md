@@ -37,6 +37,8 @@ The pinned direct dependencies include NumPy 2.5.5, PyTorch 2.11.0, Gymnasium 1.
 
 ## Play Regional Queens locally
 
+The private [Chrome release candidate](docs/phase10g.md) includes a self-contained offline Regional Queens demo and both frozen actors. Install from the local archive with [Load unpacked](docs/release/INSTALL.md). Chrome runs the demo, recognition, inference and search without a game server. The React Play and AI Lab setup below uses the Python game API.
+
 From a fresh clone, complete the Windows installation above and install Node.js 22.19.0. From the repository root, install the frontend from its lockfile and run the launcher.
 
 ```powershell
@@ -94,6 +96,7 @@ From the repository root in PowerShell, run
 
 ```powershell
 npm.cmd --prefix extension ci
+npm.cmd --prefix web ci
 npm.cmd --prefix extension run build
 ```
 
@@ -566,10 +569,13 @@ The smoke command needs both exports and v1.0 validation. It writes the protocol
 | 10D | [Offline screenshot recognition and neural prediction](docs/phase10d.md) | Complete, awaiting owner review |
 | 10E | [Offline screenshot solving and verified replay](docs/phase10e.md) | Complete, awaiting owner review |
 | 10F | [Browser-native autonomous Chrome agent](docs/phase10f.md) | Implemented, awaiting owner review |
+| 10G | [Local release candidate and offline demonstration](docs/phase10g.md) | Local candidate, awaiting owner review |
 | 10 | FastAPI and Next.js dashboard | Planned |
 | 11 | Benchmarking, deployment, and documentation | Planned |
 
 ## Current progress
+
+[Phase 10G](docs/phase10g.md) packages the Chrome extension, both frozen actors and the offline demo in a locally verified archive. The demo uses the same visual recognition and guarded execution as loopback Play.
 
 [Phase 10F](docs/phase10f.md) connects the production Start Agent controls to
 the offline worker. The local React game still uses FastAPI for game state.

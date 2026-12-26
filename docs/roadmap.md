@@ -42,6 +42,7 @@
 | 10D | [Pixel-only Play screenshot recognition through offline ONNX prediction](phase10d.md) | Complete, awaiting owner review |
 | 10E | [Browser-native solving, search and verified replay](phase10e.md) | Complete, awaiting owner review |
 | 10F | [Browser-native autonomous Chrome agent](phase10f.md) | Implemented, awaiting owner review |
+| 10G | [Local release packaging, installation and demonstration](phase10g.md) | Local candidate, awaiting owner review |
 | 10 | FastAPI backend and Next.js dashboard | Planned |
 | 11 | Benchmarks, deployment, and complete documentation | Planned |
 

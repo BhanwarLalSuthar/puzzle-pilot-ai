@@ -1,10 +1,17 @@
 # Run PuzzlePilot in Chrome
 
+## Install the private release candidate
+
+Follow [INSTALL.md](release/INSTALL.md) using the ZIP supplied by the project owner. Extract the entire archive and select the inner `extension` folder in Chrome's **Load unpacked** dialog. Pin the plane, open **Open offline demo** from the panel, and activate the plane again on the demo tab. The demo runs inside Chrome and needs no developer tools or local server. Its permissions and resources are described in [PRIVACY.md](release/PRIVACY.md) and the [Phase 10G report](phase10g.md).
+
+## Developer build and React Play
+
 Use a trusted checkout and Chrome 116 or later. Start in the repository root.
 The native extension can be built with Node alone.
 
 ```powershell
 npm.cmd --prefix extension ci
+npm.cmd --prefix web ci
 npm.cmd --prefix extension run build
 ```
 
@@ -38,7 +45,7 @@ Its screenshot processing, decision making and verification all run locally in C
 - **Capture blocked** — keep this Play tab active and click the pinned plane icon again. Press **Resume** or **Start Agent** once it becomes available. Changing the solver, stopping, or restarting vision cannot grant access. Repeat activation on another tab. Chrome can retain access across same-origin navigation, but each document starts unverified.
 - **Vision stopped** — restart vision from the panel or reopen it. Resume explicitly after checking Play. A worker restart discards its sessions and any pending plan.
 - **Missing model** — check the selected actor, metadata and WASM in the unpacked build. Restore verified assets, rebuild and reload the extension. V2-D powers Supervised AI and AI + Search. RL-P2 powers Reinforcement AI, RL Exploration and RL + Search. Fast Solve remains independent.
-- **Play unavailable** — the URL must use HTTP on 127.0.0.1 or localhost, port 5173, 5174 or 5175, at the root or `#play`. An open panel alone does not grant capture. Use 127.0.0.1 if localhost resolves to IPv6.
+- **Play unavailable** — open the panel's offline demo or use HTTP on 127.0.0.1 or localhost, port 5173, 5174 or 5175, at the root or `#play`. An open panel alone does not grant capture. Use 127.0.0.1 if localhost resolves to IPv6.
 - **Worker stopped, tab switched or page refreshed** — review the position, return to the original document and press Resume. If the puzzle or document was replaced, choose Restart analysis. A reopened or reloaded panel starts idle.
 - **Vision rejection or unstable layout** — close help, scroll until all four edges are visible, enlarge the window or adjust zoom. Move keyboard focus off the grid if a focus ring obscures a divider. The native decoder accepts up to 8 MiB, 4,096 pixels per side and 8 million pixels total. Chrome sends a native PNG. Temporary uncertainty or movement can trigger up to three additional scans per run. Persistent uncertainty pauses with a reason. At high zoom, a board taller than the viewport needs a larger window or less zoom.
 - **Changed session, lost acknowledgment or timeout** — wait for Play to settle, inspect the visible position, then explicitly restart analysis. Review the last move before clicking a cell manually because a second click removes a queen.

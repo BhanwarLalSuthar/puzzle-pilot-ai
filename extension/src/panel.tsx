@@ -194,7 +194,7 @@ function Panel() {
       )}
       <div className="site">
         {page ? <CircleCheck /> : <ScanLine />}
-        {page ? 'Local Play' : 'Play unavailable'}
+        {page?.demo ? 'Offline demo' : page ? 'Local Play' : 'Play unavailable'}
         <small>Capture {{ verified: 'verified', unknown: 'unverified', activated: 'activated', denied: 'blocked' }[capture]}</small>
       </div>
       <section className={'display' + (reason ? ' warning' : '')}>
@@ -296,6 +296,7 @@ function Panel() {
         </p>
       )}
       <footer>
+        {!page?.demo && <><a href="demo.html" target="_blank" rel="noopener">Open offline demo</a><br /></>}
         Processed in Chrome. Images stay in this extension.
       </footer>
     </main>

@@ -31,7 +31,9 @@ The React panel owns one state machine, a UUID, AbortController and a Web Lock s
 
 ## Adapter boundary
 
-The URL allowlist selects local Play only. `adapter.ts` binds the active window, tab, main document and observed puzzle, sequences command replies and guards capture. `controls.ts` checks a fresh snapshot against the expected one and rejects busy or terminal writes. `content.ts` implements the synchronous page operations for Queen mode, completion handling, geometry and hit testing. The agent sees snapshots and image-derived coordinates. The separate local fixture exercises the production command port, stale revisions and occupied targets without the React application.
+The URL allowlist selects loopback Play and the exact packaged `demo.html` URL. `adapter.ts` binds the active window, tab, main document and observed puzzle, sequences command replies and guards capture. `controls.ts` checks a fresh snapshot against the expected one and rejects busy or terminal writes. `content.ts` implements the synchronous page operations for Queen mode, completion handling, geometry and hit testing. The agent sees snapshots and image-derived coordinates.
+
+Loopback Play uses the isolated script and a Chrome tab port. The extension-origin demo loads the same control script as a packaged resource. The panel and demo resolve the main-frame document with Chrome's context API. The internal port includes that document ID and run ID and the demo checks the sender's panel URL before accepting any command. Read-only reconciliation also names the exact document. Chrome's toolbar still supplies the capture grant. Demo boards use the shared React grid, visual palette and native Board rule implementation without a game request.
 
 ## Capture and decision
 
@@ -54,6 +56,6 @@ Aborting an active call terminates the worker and its sessions. The next
 explicit run recreates it. A failed load reports the actor and leaves
 classical available. Page teardown disposes the worker.
 
-The diagnostic accepts development files separately. The historical HTTP
+The developer build's diagnostic accepts development files separately. The release build omits that page and its entry point while retaining the shared runtime worker. The historical HTTP
 client remains available to regression tests only. Neither it nor any
 development board is imported by the production panel. See [Phase 10F](phase10f.md).

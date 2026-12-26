@@ -15,7 +15,7 @@ async function asset(file: string) {
     if (!res.ok) throw Error(String(res.status))
     return res
   } catch (cause) {
-    throw Error('Cannot load ' + file + '. Export the browser models and rebuild the extension.', { cause })
+    throw Error('Cannot load ' + file + '. Restore the packaged model files and reload PuzzlePilot.', { cause })
   }
 }
 
