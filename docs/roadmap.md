@@ -44,6 +44,7 @@
 | 10F | [Browser-native autonomous Chrome agent](phase10f.md) | Implemented, awaiting owner review |
 | 10G | [Local release packaging, installation and demonstration](phase10g.md) | Local candidate, awaiting owner review |
 | 11A | [Repository presentation and release audit](release-readiness.md) | Prepared for owner review |
+| 11B | [Open-core strategy](open-core-strategy.md), [licensing and publication audit](license-audit.md) and [model distribution review](model-distribution.md) | Prepared for owner review |
 
 The FastAPI game and research APIs are implemented. A separate Next.js dashboard remains optional future work. The Chrome candidate is private.
 

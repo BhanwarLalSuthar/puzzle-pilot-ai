@@ -77,6 +77,10 @@ the older commands and results. The [roadmap](roadmap.md) tracks status.
 
 ## Distribution decisions
 
+Phase 11B documents the [proposed open-core boundary](open-core-strategy.md),
+[license and publication audit](license-audit.md), and [model distribution review](model-distribution.md).
+The [draft release notes](releases/v1.0.0-rc.1.md) record the Phase 11B verification of the canonical archive.
+
 The owner still needs to choose licensing terms for the code, artwork and weights,
 review dataset and model rights and [third-party obligations](release/THIRD_PARTY_NOTICES.md),
 and choose a delivery and update process. Public access to the verified binaries

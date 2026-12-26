@@ -160,6 +160,7 @@ Search has time and work limits. The agent requires the active tab and explicit
 resumption after interruptions.
 
 The [verified private ZIP](docs/release-readiness.md) is **6,309,345 bytes** compressed.
-The owner has not selected a project or model license. See [third-party notices](docs/release/THIRD_PARTY_NOTICES.md).
+The owner is reviewing the proposed core license and separate model terms.
+See the [Phase 11B licensing audit](docs/license-audit.md), [third-party notices](docs/release/THIRD_PARTY_NOTICES.md) and [draft candidate notes](docs/releases/v1.0.0-rc.1.md).
 
 [Engine and training architecture](docs/architecture.md) · [Development history](docs/development-history.md) · [Roadmap](docs/roadmap.md)
